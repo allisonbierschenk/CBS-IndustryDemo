@@ -1,1 +1,1 @@
-web: node server/index.cjs
+web: node scripts/start.cjs

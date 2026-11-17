@@ -41,7 +41,13 @@ OPENAI_API_KEY=sk-...
 OPENAI_MODEL=gpt-4o-mini                              # optional
 ```
 
-No hosted MCP server? Run one locally. The script sets `TRANSPORT=http`, `AUTH=passthrough`, `SERVER` and `SITE_NAME` from `.env`:
+**Production (Heroku): MCP runs inside the dyno.** This follows the `pinnacle` branch of Tab-SE/embedding_playbook (`scripts/start.mjs`). `Procfile` runs `scripts/start.cjs`. With `LOCAL_MCP=true`, it starts `@tableau/mcp-server` (pinned in `package.json`) on `127.0.0.1:39271` with `TRANSPORT=http`, `AUTH=passthrough`, `SERVER=$TABLEAU_SERVER` (https://10ax.online.tableau.com) and `SITE_NAME=$TABLEAU_SITE` (cbsconnectors). It then starts the portal with `TABLEAU_MCP_URL=http://127.0.0.1:39271/tableau-mcp`, so no external MCP host is needed. If either process exits, the dyno restarts. Without `LOCAL_MCP=true`, the configured `TABLEAU_MCP_URL` is used as-is. To point MCP at a different site, set `TABLEAU_MCP_SERVER` / `TABLEAU_MCP_SITE`.
+
+```bash
+heroku config:set LOCAL_MCP=true -a cbs-embedded-demo
+```
+
+Local dev: run one locally. The script sets `TRANSPORT=http`, `AUTH=passthrough`, `SERVER` and `SITE_NAME` from `.env`:
 
 ```bash
 npm run mcp        # → http://localhost:3927/tableau-mcp

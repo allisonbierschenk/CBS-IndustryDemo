@@ -17,5 +17,5 @@ if (!env.SERVER) {
   console.error('✖ TABLEAU_SERVER is not set in .env');
   process.exit(1);
 }
-const child = spawn('npx', ['-y', '@tableau/mcp-server@5.5.0'], { env, stdio: 'inherit' });
+const child = spawn(process.execPath, [require.resolve('@tableau/mcp-server')], { env, stdio: 'inherit' });
 child.on('exit', (code) => process.exit(code ?? 0));

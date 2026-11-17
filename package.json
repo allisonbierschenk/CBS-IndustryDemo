@@ -2,12 +2,12 @@
   "name": "apex-client-value-intelligence",
   "version": "1.0.0",
   "private": true,
-  "description": "Apex Consulting Client Value Intelligence Portal \u2014 Tableau Embedded CBS / Professional Services demo (React + Connected Apps Direct Trust + user attribute RLS)",
+  "description": "Apex Consulting Client Value Intelligence Portal — Tableau Embedded CBS / Professional Services demo (React + Connected Apps Direct Trust + user attribute RLS)",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n api,web -c gray,green \"node --watch server/index.cjs\" \"vite\"",
     "build": "NODE_ENV=production vite build",
-    "start": "node server/index.cjs",
+    "start": "node scripts/start.cjs",
     "heroku-postbuild": "npm run build",
     "generate-data": "node scripts/generate-data.cjs",
     "check": "node scripts/check-config.cjs",
@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@tableau/mcp-server": "6.0.4",
     "d3": "^7.9.0",
     "dotenv": "^16.6.1",
     "express": "^4.22.3",
