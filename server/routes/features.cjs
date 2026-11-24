@@ -236,15 +236,44 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     const filter = encodeURIComponent(`projectName:eq:${cfg.library.project}`);
     const j = await pulse.request(user, 'GET', `/views?filter=${filter}&pageSize=200&fields=_default_,workbook.name`, null, { base: 'rest' });
     const views = (j.views?.view || []).filter((v) => allowed.has(v.workbook?.name));
-    return views.map((v) => ({
+    const shape = (v, wb, mine) => ({
       id: v.id,
       name: v.name,
-      workbookId: v.workbook.id,
-      workbook: v.workbook.name,
+      workbookId: wb.id,
+      workbook: wb.name,
       contentUrl: v.contentUrl, // Workbook/sheets/View
       embedUrl: `${env.server}/t/${env.site}/views/${String(v.contentUrl).replace('/sheets/', '/')}`,
-      updatedAt: v.updatedAt
-    }));
+      updatedAt: v.updatedAt || wb.updatedAt,
+      mine,
+      ...(mine ? { project: wb.project?.name, defaultView: wb.defaultViewId === v.id } : {})
+    });
+    const apex = views.map((v) => shape(v, v.workbook, false));
+    const seen = new Set(apex.map((v) => v.id));
+    const own = (await ownWorkbookViews(user)).filter(({ v }) => !seen.has(v.id)).map(({ v, wb }) => shape(v, wb, true));
+    return [...own, ...apex];
+  }
+
+  // Workbooks the user published themselves (Build your own → Publish, or Customize → Save As), in any
+  // project: REST GET /users/{id}/workbooks?ownedBy=true, then each workbook's views. Tableau's own
+  // permissions decide what's returned; failures here never break the Apex library.
+  async function ownWorkbookViews(user) {
+    try {
+      const me = await pulse.me(user);
+      const j = await pulse.request(user, 'GET', `/users/${me.userId}/workbooks?ownedBy=true&pageSize=100`, null, { base: 'rest' });
+      const wbs = (j.workbooks?.workbook || []).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, 25);
+      const lists = await Promise.all(
+        wbs.map((wb) =>
+          pulse
+            .request(user, 'GET', `/workbooks/${wb.id}/views`, null, { base: 'rest' })
+            .then((r) => (r.views?.view || []).map((v) => ({ v, wb })))
+            .catch(() => [])
+        )
+      );
+      return lists.flat();
+    } catch (e) {
+      console.warn('own workbooks lookup failed:', e.message);
+      return [];
+    }
   }
 
   app.get('/api/library', requireUser, async (req, res) => {
@@ -276,6 +305,34 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       await pulse.request(req.user, 'DELETE', `/favorites/${me.userId}/views/${encodeURIComponent(req.params.viewId)}`, null, { base: 'rest' });
       activity.record(req.user, req.tenant, 'favorite', { viewId: req.params.viewId, on: false });
       res.json({ ok: true });
+    } catch (e) {
+      fail(res, e);
+    }
+  });
+
+  // Delete reports the user published themselves (REST DELETE /workbooks/{id}, scope tableau:workbooks:delete).
+  // Only workbooks the user owns are deletable — Apex templates never are — and Tableau checks permissions too.
+  // Bulk delete: { ids: [workbookId…] }. One ownership lookup, then each DELETE /workbooks/{id}.
+  // Returns per-workbook results so the page can keep (and report) any Tableau refused.
+  app.post('/api/library/workbooks/delete', requireUser, async (req, res) => {
+    try {
+      const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String))].slice(0, 50);
+      if (!ids.length) return res.status(400).json({ error: 'Nothing selected.' });
+      const owned = new Map((await ownWorkbookViews(req.user)).map(({ wb }) => [wb.id, wb]));
+      const results = await Promise.all(
+        ids.map(async (id) => {
+          const wb = owned.get(id);
+          if (!wb) return { id, ok: false, error: 'You can only delete reports you published.' };
+          try {
+            await pulse.request(req.user, 'DELETE', `/workbooks/${encodeURIComponent(id)}`, null, { base: 'rest' });
+            activity.record(req.user, req.tenant, 'report-delete', { workbook: wb.name });
+            return { id, name: wb.name, ok: true };
+          } catch (e) {
+            return { id, name: wb.name, ok: false, error: e.message };
+          }
+        })
+      );
+      res.json({ results });
     } catch (e) {
       fail(res, e);
     }

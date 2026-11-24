@@ -34,7 +34,8 @@ const SCOPES = [
   'tableau:insight_metrics:delete', // …and can delete it (demo clean-up)
   'tableau:insights:read',
   'tableau:insight_brief:create',
-  'tableau:viz_data_service:read'
+  'tableau:viz_data_service:read',
+  'tableau:workbooks:delete' // a customer deletes a report they published themselves (owner-checked by the portal)
 ];
 
 const SESSION_TTL_MS = 110 * 60 * 1000; // REST sessions last longer; renew well before, and on any 401
