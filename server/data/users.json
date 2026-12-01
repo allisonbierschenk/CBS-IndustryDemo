@@ -24,7 +24,8 @@
           "Technology Modernization"
         ]
       },
-      "persona": "Executive"
+      "persona": "Executive",
+      "slackEmail": "abierschenk+dana.whitfield@salesforce.com"
     },
     {
       "id": "u-crestline",
@@ -50,7 +51,8 @@
           "Talent & Workforce Strategy"
         ]
       },
-      "persona": "Executive"
+      "persona": "Executive",
+      "slackEmail": "abierschenk+priya.raman@salesforce.com"
     },
     {
       "id": "u-meridian",
@@ -76,7 +78,8 @@
           "Process Optimization"
         ]
       },
-      "persona": "Executive"
+      "persona": "Executive",
+      "slackEmail": "abierschenk+marcus.bell@salesforce.com"
     },
     {
       "id": "u-vantage",
@@ -103,7 +106,8 @@
           "Supply Chain Optimization"
         ]
       },
-      "persona": "Executive"
+      "persona": "Executive",
+      "slackEmail": "abierschenk+elena.ortiz@salesforce.com"
     },
     {
       "id": "u-helix",
@@ -129,7 +133,8 @@
           "Technology Enablement"
         ]
       },
-      "persona": "Executive"
+      "persona": "Executive",
+      "slackEmail": "abierschenk+jordan.hayes@salesforce.com"
     },
     {
       "id": "u-northstar-ops",
@@ -152,7 +157,8 @@
           "Operational Transformation",
           "Process Optimization"
         ]
-      }
+      },
+      "slackEmail": "abierschenk+sam.patel@salesforce.com"
     },
     {
       "id": "u-crestline-dx",
@@ -174,7 +180,8 @@
         "engagement type": [
           "Digital Transformation"
         ]
-      }
+      },
+      "slackEmail": "abierschenk+maya.chen@salesforce.com"
     },
     {
       "id": "u-west-portfolio",
@@ -209,7 +216,8 @@
       },
       "roles": [
         "activity"
-      ]
+      ],
+      "slackEmail": "abierschenk+alex.morgan@salesforce.com"
     }
   ],
   "_slackEmail": "Optional per user: 'slackEmail' = the email of the Slack account that plays this persona (defaults to 'email'). When it matches a Slack user, shares appear under that person's name and picture, tag them, and a DM opens a group chat with them and the recipient so the conversation continues in Slack."
