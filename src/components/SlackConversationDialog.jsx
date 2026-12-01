@@ -111,7 +111,7 @@ export default function SlackConversationDialog({ agent, agentName, conversation
               <span className="slack-avatar">{me.user.name.split(' ').map((p) => p[0]).join('').slice(0, 2)}</span>
               <div>
                 <div className="slack-meta">
-                  <b>Apex Client Portal</b>{' '}
+                  <b>{me.user.name}</b>{' '}
                   <span>{app === 'teams' ? `${describeTeamsDestination(teamsDest, teamsDir)} · preview` : slack.connected ? describeDestination(dest, directory.people) : 'demo'}</span>
                 </div>
                 <p>
