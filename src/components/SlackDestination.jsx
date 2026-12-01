@@ -5,6 +5,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { useSession } from '../context/SessionContext.jsx';
+import { useLocation } from 'react-router-dom';
 
 export const emptyDestination = () => ({ type: 'channel', channel: '', mention: '', person: '' });
 
@@ -16,7 +17,7 @@ export const destinationPayload = (d) =>
 
 export const describeDestination = (d, people = []) => {
   const name = (email) => people.find((p) => p.email.toLowerCase() === email.trim().toLowerCase())?.name || email.trim();
-  if (d.type === 'dm') return d.person.trim() ? `Group chat: you + ${name(d.person)}` : 'Direct message';
+  if (d.type === 'dm') return d.person.trim() ? `Direct message to ${name(d.person)}` : 'Direct message';
   const ch = d.channel.trim() ? `#${d.channel.trim().replace(/^#/, '')}` : 'a channel';
   return ch;
 };
@@ -156,8 +157,33 @@ function Picker({ id, label, optional, value, onChange, items, placeholder, load
   );
 }
 
+/** Sign in to Slack once so a Direct message goes out as you: a normal 1:1 DM, no app in the chat. */
+function ConnectSlack() {
+  const { me } = useSession();
+  const loc = useLocation();
+  const s = me.features?.slack || {};
+  if (!s.userConnect) return null;
+  if (s.me?.connected)
+    return (
+      <div className="slack-connect is-on">
+        Sent as you in Slack{s.me.slackName ? ` (${s.me.slackName})` : ''}: a direct message between you and them.
+      </div>
+    );
+  const back = `${loc.pathname}${loc.search}`;
+  return (
+    <div className="slack-connect">
+      <span>Connect your Slack account so this arrives as a direct message from you, just the two of you.</span>
+      <a className="btn btn-dark btn-sm" href={`/api/slack/connect?back=${encodeURIComponent(back)}`}>
+        Connect Slack
+      </a>
+    </div>
+  );
+}
+
 export default function SlackDestination({ value, onChange }) {
   const id = useId();
+  const { me } = useSession();
+  const asYou = Boolean(me.features?.slack?.me?.connected);
   const dir = useSlackDirectory();
   const set = (patch) => onChange({ ...value, ...patch });
   const noChannel = !dir.loading && !dir.channels.length;
@@ -229,9 +255,10 @@ export default function SlackDestination({ value, onChange }) {
           emptyText="No people found in the workspace."
         />
       )}
+      {value.type === 'dm' && <ConnectSlack />}
       {dir.error && <div className="error-msg">Couldn&apos;t load the Slack directory: {dir.error} You can still type a #channel or an email.</div>}
       <div className="muted slack-dest-hint">
-        {value.type === 'dm' ? 'Starts a Slack group chat between you and them (the portal app is in it too, to post the message). Nothing goes to your company’s channel.' : noChannel ? 'No Slack channel is set up for your company yet — send a direct message instead.' : 'Posted to your company’s channel. To talk with one person instead, choose Direct message.'}
+        {value.type === 'dm' ? (asYou ? 'A direct message from you to them in Slack. Nothing goes to your company’s channel.' : 'Until you connect Slack, this starts a group chat between you and them with the portal app in it. Nothing goes to your company’s channel.') : noChannel ? 'No Slack channel is set up for your company yet — send a direct message instead.' : 'Posted to your company’s channel. To message one person instead, choose Direct message.'}
       </div>
     </div>
   );

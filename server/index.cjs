@@ -48,6 +48,14 @@ if (!env.sessionSecret || env.sessionSecret.length < 32) {
 
 // Slack (Send to Slack). Without SLACK_BOT_TOKEN the dialogs stay in demo mode and nothing is posted.
 const slack = slackLib.createSlackClient({ token: process.env.SLACK_BOT_TOKEN });
+// "Connect Slack": portal users sign in to Slack once so their Direct messages go out as them (server/lib/slackUsers.cjs).
+const slackUsers = require('./lib/slackUsers.cjs').createSlackUsers({
+  clientId: process.env.SLACK_CLIENT_ID,
+  clientSecret: process.env.SLACK_CLIENT_SECRET,
+  sessionSecret: env.sessionSecret,
+  herokuApiKey: process.env.HEROKU_API_KEY,
+  herokuApp: process.env.HEROKU_APP_NAME
+});
 if (process.env.SLACK_BOT_TOKEN && !slack.connected) console.warn('⚠ SLACK_BOT_TOKEN should be a bot token (xoxb-…); Slack sharing is in demo mode.');
 
 const SESSION_COOKIE = 'apex_session';
@@ -267,7 +275,7 @@ app.get('/api/me', (req, res) => {
       authoring: (store.content.authoring?.requires || []).every((r) => ent.has(r)),
       activityLog: (user.roles || []).includes('activity'),
       slackChannels: store.demoSlackChannelsFor(tenant),
-      slack: { connected: slack.connected },
+      slack: { connected: slack.connected, userConnect: slackUsers.configured, me: slackUsers.statusFor(user.id) },
       pulseGoals: ent.has('goals'),
       benchmarks: { price: store.content.benchmarks?.price || null, cover: store.content.benchmarks?.cover || null }
     }
@@ -624,6 +632,52 @@ function transcriptFor(agent, conversationId, userId) {
   return { turns: turns.filter((t) => t.question), source: c.source };
 }
 
+// ── Connect Slack (sign in once so Direct messages are sent as you) ─────────
+const slackRedirect = (req) => process.env.SLACK_REDIRECT_URI || `${req.protocol}://${req.get('host')}/api/slack/oauth/callback`;
+app.get('/api/slack/connect', requireUser, (req, res) => {
+  if (!slackUsers.configured) return res.status(503).send('Slack sign-in isn’t set up on this server (SLACK_CLIENT_ID / SLACK_CLIENT_SECRET).');
+  const back = /^\/[A-Za-z0-9/_\-?=&%.]*$/.test(String(req.query.back || '')) ? req.query.back : '/';
+  res.redirect(slackUsers.authorizeUrl({ portalUserId: req.user.id, redirectUri: slackRedirect(req), returnTo: back }));
+});
+app.get('/api/slack/oauth/callback', requireUser, async (req, res) => {
+  const page = (title, body, back = '/') => res.type('html').send(`<!doctype html><meta charset="utf-8"><title>${title}</title><body style="font:15px system-ui;max-width:520px;margin:12vh auto;padding:0 20px"><h2>${title}</h2><p>${body}</p><p><a href="${back}">Back to the portal</a></p>`);
+  if (req.query.error) return page('Slack sign-in cancelled', 'Nothing was changed.');
+  try {
+    const r = await slackUsers.complete({ code: req.query.code, state: req.query.state, redirectUri: slackRedirect(req), expectEmail: req.user.slackEmail || req.user.email });
+    if (r.portalUserId !== req.user.id) return page('Wrong portal user', 'This sign-in was started by a different portal user. Start again from the portal.');
+    console.log(`✓ Slack connected: ${req.user.email} as ${r.slackName}`);
+    activity.record(req.user, req.tenant, 'slack-connect', { slackName: r.slackName });
+    res.redirect(`${r.returnTo}${r.returnTo.includes('?') ? '&' : '?'}slack=connected`);
+  } catch (e) {
+    console.warn('slack connect failed:', e.message);
+    page('Couldn’t connect Slack', e.message.replace(/[<>&]/g, ''));
+  }
+});
+app.post('/api/slack/disconnect', requireUser, async (req, res) => {
+  await slackUsers.disconnect(req.user.id);
+  res.json({ ok: true });
+});
+
+/**
+ * Where a share goes in Slack. A Direct message from a user who has connected Slack is sent AS THEM (a real 1:1 DM,
+ * no app in it); otherwise it falls back to the app (a group chat with the app in it). Returns { dest, sendAs }.
+ */
+async function slackTarget(req, destination, from) {
+  const userToken = destination?.type === 'dm' ? slackUsers.tokenFor(req.user.id) : null;
+  if (userToken) {
+    try {
+      return { dest: await slack.directMessageAs(userToken, destination.person), sendAs: userToken };
+    } catch (e) {
+      if (!['invalid_auth', 'token_revoked', 'account_inactive', 'missing_scope'].includes(e.code)) throw e;
+      console.warn(`slack: ${req.user.email}'s Slack connection stopped working (${e.code}); falling back to the app`);
+      await slackUsers.forget(req.user.id);
+    }
+  }
+  return { dest: await slack.resolveDestination(destination, { from }), sendAs: null };
+}
+/** Post one message to the share's target: as the user (their token) or as the app (with their name and picture). */
+const slackSend = (target, from, fallbackName, msg) => (target.sendAs ? slack.postAs(target.sendAs, target.dest.channel, msg) : slack.post(target.dest.channel, msg, { as: from || { name: fallbackName } }));
+
 // Where the signed-in user can send: this customer's own channel(s), matched by name in Slack's live channel list
 // (store.slackChannelsFor), and every active person in the workspace for DMs and @mentions.
 app.get('/api/slack/directory', requireUser, async (req, res) => {
@@ -669,16 +723,16 @@ app.post('/api/slack/conversation', requireUser, async (req, res) => {
     const refused = destination.type !== 'dm' && (await slackChannelRefusal(req.tenant, destination.channel));
     if (refused) return res.status(403).json({ error: refused });
     const from = await slack.sharer(req.user.slackEmail || req.user.email);
-    const dest = await slack.resolveDestination(destination, { from });
+    const target = await slackTarget(req, destination, from);
+    const { dest } = target;
     const scope = agent === 'pulse' ? (t.source && t.source !== 'all' ? `${t.source} metrics · Tableau Pulse` : 'Tableau Pulse') : 'Tableau MCP';
     const { parent, replies } = slackLib.conversationMessages({ agent: agentName, sharedBy: req.user.name, sharerId: from?.id, client: req.tenant.clientName, scope, note, mention: dest.mention, turns: t.turns });
-    const as = from || { name: req.user.name };
-    const top = await slack.post(dest.channel, parent, { as });
-    for (const r of replies) await slack.post(dest.channel, { ...r, thread_ts: top.ts }, { as });
+    const top = await slackSend(target, from, req.user.name, parent);
+    for (const r of replies) await slackSend(target, from, req.user.name, { ...r, thread_ts: top.ts });
     const permalink = await slack.permalink(dest.channel, top.ts);
     console.log(`→ Slack: ${req.user.email} sent a ${agentName} conversation (${t.turns.length} questions) to ${dest.label}${from ? ` as <@${from.id}>` : ' (sharer not in Slack)'}`);
     activity.record(req.user, req.tenant, 'slack-share', { kind: 'conversation', agent, channel: dest.label.slice(0, 120), questions: t.turns.length });
-    res.json({ ok: true, label: dest.label, permalink, sharerInSlack: Boolean(from), groupDm: dest.groupDm });
+    res.json({ ok: true, label: dest.label, permalink, sharerInSlack: Boolean(from), groupDm: dest.groupDm, asYou: Boolean(target.sendAs) });
   } catch (e) {
     console.error('slack conversation error:', e.code || '', e.message);
     res.status(e.status || 502).json({ error: e.message });
@@ -728,7 +782,7 @@ app.post('/api/messages', requireUser, (req, res) => {
 app.get('/api/messages/topics', requireUser, (req, res) => res.json({ topics: TOPICS }));
 
 // ── Portal capabilities (library, subscriptions, attention, links, authoring, feeds, activity) ──
-const features = registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret: env.sessionSecret, slack, slackLib, teams, slackChannelRefusal });
+const features = registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret: env.sessionSecret, slack, slackLib, teams, slackChannelRefusal, slackTarget, slackSend });
 
 // ── React build (production) — BrowserRouter fallback to index.html ─────────
 const DIST = path.join(__dirname, '..', 'dist');

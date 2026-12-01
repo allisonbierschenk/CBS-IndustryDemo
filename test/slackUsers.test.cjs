@@ -1,0 +1,56 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { createSlackUsers } = require('../server/lib/slackUsers.cjs');
+const { createSlackClient } = require('../server/lib/slack.cjs');
+
+const quiet = { log() {}, warn() {} };
+
+test('authorize URL asks for user scopes and a signed state bound to the portal user', () => {
+  const su = createSlackUsers({ clientId: 'CID', clientSecret: 'S', sessionSecret: 'x'.repeat(40), log: quiet });
+  const u = new URL(su.authorizeUrl({ portalUserId: 'u-northstar', redirectUri: 'https://app.test/api/slack/oauth/callback' }));
+  assert.strictEqual(u.searchParams.get('client_id'), 'CID');
+  assert.strictEqual(u.searchParams.get('user_scope'), 'chat:write,im:write,users:read');
+  assert.ok(u.searchParams.get('state').includes('.'));
+});
+
+test('sign-in as the wrong Slack account is refused; the right one is stored and used', async () => {
+  const fake = (email) => async (url) => {
+    if (url.includes('oauth.v2.access')) return { json: async () => ({ ok: true, authed_user: { id: 'UDANA', access_token: 'xoxp-dana' } }) };
+    if (url.includes('users.info')) return { json: async () => ({ ok: true, user: { name: 'dana', profile: { email, real_name: 'Dana Whitfield' } } }) };
+    if (url.includes('api.heroku.com')) return { ok: true };
+    throw new Error(`unexpected ${url}`);
+  };
+  const mk = (email) => createSlackUsers({ clientId: 'C', clientSecret: 'S', sessionSecret: 'y'.repeat(40), fetchImpl: fake(email), log: quiet });
+  const redirectUri = 'https://app.test/cb';
+  const wrong = mk('someone.else@x.com');
+  const state1 = new URL(wrong.authorizeUrl({ portalUserId: 'u-northstar', redirectUri })).searchParams.get('state');
+  await assert.rejects(wrong.complete({ code: 'c', state: state1, redirectUri, expectEmail: 'dana@x.com' }), /signed in to Slack as someone.else@x.com/);
+  assert.strictEqual(wrong.tokenFor('u-northstar'), null);
+
+  const right = mk('Dana@x.com');
+  const state2 = new URL(right.authorizeUrl({ portalUserId: 'u-northstar', redirectUri })).searchParams.get('state');
+  const r = await right.complete({ code: 'c', state: state2, redirectUri, expectEmail: 'dana@x.com' });
+  assert.strictEqual(r.portalUserId, 'u-northstar');
+  assert.strictEqual(right.tokenFor('u-northstar'), 'xoxp-dana');
+  await assert.rejects(right.complete({ code: 'c', state: 'forged.sig', redirectUri }), /expired/);
+});
+
+test('a direct message as the user opens a 1:1 with THEIR token and posts with it (no app in the chat)', async () => {
+  const seen = [];
+  const fetchImpl = async (url, opts) => {
+    const method = url.replace('https://slack.com/api/', '').split('?')[0];
+    seen.push([method, opts.headers.Authorization, opts.body ? JSON.parse(opts.body) : null]);
+    const body = { 'users.lookupByEmail': { ok: true, user: { id: 'USAM', name: 'sam', profile: { real_name: 'Sam Patel' } } }, 'conversations.open': { ok: true, channel: { id: 'D42' } }, 'chat.postMessage': { ok: true, ts: '1.1' } }[method];
+    return { status: 200, headers: new Map(), json: async () => body };
+  };
+  const slack = createSlackClient({ token: 'xoxb-bot', fetchImpl });
+  const dest = await slack.directMessageAs('xoxp-dana', 'sam@x.com');
+  assert.deepStrictEqual(dest, { channel: 'D42', label: 'a direct message to Sam Patel', mention: '', groupDm: false, asUser: true });
+  await slack.postAs('xoxp-dana', dest.channel, { text: 'hi', blocks: [] });
+  const open = seen.find(([m]) => m === 'conversations.open');
+  assert.strictEqual(open[1], 'Bearer xoxp-dana');
+  assert.deepStrictEqual(open[2], { users: 'USAM' }); // only the recipient: a 1:1 between Dana and Sam
+  const post = seen.find(([m]) => m === 'chat.postMessage');
+  assert.strictEqual(post[1], 'Bearer xoxp-dana');
+  assert.ok(!('username' in post[2]) && !('icon_url' in post[2]));
+});

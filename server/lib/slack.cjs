@@ -32,18 +32,19 @@ class SlackError extends Error {
 function createSlackClient({ token, fetchImpl = fetch } = {}) {
   const connected = /^xoxb-/.test(token || '');
 
-  async function call(method, body, { get = false, retried = false } = {}) {
+  // as: a user token (xoxp-) to call AS that person instead of the bot — used to send a real 1:1 DM from them.
+  async function call(method, body, { get = false, retried = false, as = null } = {}) {
     if (!connected) throw new SlackError('not_connected');
     const url = get ? `${API}${method}?${new URLSearchParams(body)}` : `${API}${method}`;
     const res = await fetchImpl(url, {
       method: get ? 'GET' : 'POST',
-      headers: { Authorization: `Bearer ${token}`, ...(get ? {} : { 'Content-Type': 'application/json; charset=utf-8' }) },
+      headers: { Authorization: `Bearer ${as || token}`, ...(get ? {} : { 'Content-Type': 'application/json; charset=utf-8' }) },
       body: get ? undefined : JSON.stringify(body)
     });
     if (res.status === 429 && !retried) {
       const wait = Math.min(Number(res.headers.get('retry-after') || 1), 10) * 1000;
       await new Promise((r) => setTimeout(r, wait));
-      return call(method, body, { get, retried: true });
+      return call(method, body, { get, retried: true, as });
     }
     const json = await res.json().catch(() => ({ ok: false, error: `http_${res.status}` }));
     if (!json.ok) throw new SlackError(json.error, json.needed ? `needs ${json.needed}` : undefined);
@@ -179,7 +180,19 @@ function createSlackClient({ token, fetchImpl = fetch } = {}) {
       .then((j) => j.permalink)
       .catch(() => null);
 
-  return { connected, call, scopes, sharer, channels, people, resolveChannel, resolveUser, resolveDestination, openMentionChat, post, permalink };
+  /**
+   * A real 1:1 DM from the sharer to one person, sent with the sharer's OWN Slack user token: the chat is just the
+   * two of them (no app in it) and the messages are authored by the sharer. userToken: their xoxp- token.
+   */
+  async function directMessageAs(userToken, recipientEmail) {
+    const user = await resolveUser(recipientEmail);
+    if (user.isBot) throw new SlackError('cannot_dm_bot');
+    const im = await call('conversations.open', { users: user.id }, { as: userToken });
+    return { channel: im.channel.id, label: `a direct message to ${user.name}`, mention: '', groupDm: false, asUser: true };
+  }
+  const postAs = (userToken, channel, { text, blocks, thread_ts }) => call('chat.postMessage', { channel, text, blocks, thread_ts, unfurl_links: false, unfurl_media: false }, { as: userToken });
+
+  return { connected, call, scopes, sharer, channels, people, resolveChannel, resolveUser, resolveDestination, openMentionChat, directMessageAs, postAs, post, permalink };
 }
 
 // ── Formatting ───────────────────────────────────────────────────────────────
