@@ -265,8 +265,8 @@ app.get('/api/me', (req, res) => {
       scorecard: store.content.scorecard || null,
       authoring: (store.content.authoring?.requires || []).every((r) => ent.has(r)),
       activityLog: (user.roles || []).includes('activity'),
-      slackChannels: store.slackChannelsFor(tenant),
-      slack: slack.connected ? { connected: true, ...store.slackDestinationsFor(tenant) } : { connected: false },
+      slackChannels: store.demoSlackChannelsFor(tenant),
+      slack: { connected: slack.connected },
       pulseGoals: ent.has('goals'),
       benchmarks: { price: store.content.benchmarks?.price || null, cover: store.content.benchmarks?.cover || null }
     }
@@ -623,36 +623,32 @@ function transcriptFor(agent, conversationId, userId) {
   return { turns: turns.filter((t) => t.question), source: c.source };
 }
 
-// Where the signed-in user can send: every channel the app can post to (public channels, plus private ones it was
-// invited to) and the active people in the workspace. Configured suggestions (store.slackDestinationsFor) come first.
+// Where the signed-in user can send: this customer's own channel(s), matched by name in Slack's live channel list
+// (store.slackChannelsFor), and every active person in the workspace for DMs and @mentions.
 app.get('/api/slack/directory', requireUser, async (req, res) => {
   if (!slack.connected) return res.json({ connected: false, channels: [], people: [] });
   try {
-    const [channels, people] = await Promise.all([slack.channels(), slack.people()]);
-    const pinned = store.slackDestinationsFor(req.tenant);
-    const allowed = new Set(pinned.channels.map((c) => c.replace(/^#/, '').toLowerCase()));
-    // Configured for this customer but not found in Slack (renamed, archived, or private without the app invited).
-    const missing = pinned.channels.filter((c) => !channels.some((x) => x.name.toLowerCase() === c.replace(/^#/, '').toLowerCase()));
-    if (missing.length) console.warn(`⚠ slack: ${req.tenant.id} channel(s) not visible to the app: ${missing.join(', ')}`);
-    const pinnedPpl = new Set(pinned.people.map((p) => p.email.toLowerCase()));
-    const rank = (yes) => (yes ? 0 : 1);
+    const [all, people] = await Promise.all([slack.channels(), slack.people()]);
+    const mine = store.slackChannelsFor(req.tenant, all);
+    if (!mine.length) console.warn(`⚠ slack: no channel in the workspace matches ${req.tenant.clientName} (expected #${req.tenant.clientName.toLowerCase().replace(/[^a-z0-9]+/g, '-')} or similar)`);
     res.json({
       connected: true,
-      // Only this customer's own channel(s): never list other customers' channels.
-      channels: channels
-        .filter((c) => allowed.has(c.name.toLowerCase()))
-        .map((c) => ({ name: `#${c.name}`, isPrivate: c.isPrivate, members: c.members, purpose: String(c.purpose).slice(0, 120) }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-      missingChannels: missing,
-      people: people
-        .map((p) => ({ ...p, suggested: pinnedPpl.has(p.email.toLowerCase()) }))
-        .sort((a, b) => rank(a.suggested) - rank(b.suggested) || a.name.localeCompare(b.name))
+      channels: mine.map((c) => ({ name: `#${c.name}`, isPrivate: c.isPrivate, members: c.members, purpose: String(c.purpose).slice(0, 120) })).sort((a, b) => a.name.localeCompare(b.name)),
+      people
     });
   } catch (e) {
     console.error('slack directory error:', e.code || '', e.message);
     res.status(e.status || 502).json({ error: e.message });
   }
 });
+
+/** null if this customer may post to that channel; otherwise the error message. Checks Slack's live channel list. */
+async function slackChannelRefusal(tenant, channel) {
+  const mine = store.slackChannelsFor(tenant, await slack.channels());
+  const want = String(channel || '').trim().replace(/^#/, '').toLowerCase();
+  if (mine.some((c) => c.name.toLowerCase() === want)) return null;
+  return mine.length ? `${tenant.shortName} can post to ${mine.map((c) => `#${c.name}`).join(', ')} only. Choose that channel, or send a direct message.` : `There’s no Slack channel for ${tenant.clientName} yet. Send a direct message instead.`;
+}
 
 app.post('/api/slack/conversation', requireUser, async (req, res) => {
   const agent = req.body?.agent === 'data' ? 'data' : 'pulse';
@@ -668,10 +664,9 @@ app.post('/api/slack/conversation', requireUser, async (req, res) => {
     activity.record(req.user, req.tenant, 'slack-share', { kind: 'conversation', agent, channel: String(target).slice(0, 120), questions: t.turns.length, demo: true });
     return res.json({ ok: true, demo: true, label: String(destination.type === 'dm' ? destination.person : destination.channel) });
   }
-  if (destination.type !== 'dm' && !store.slackChannelAllowed(req.tenant, destination.channel)) {
-    return res.status(403).json({ error: `${req.tenant.shortName} can post to ${store.slackDestinationsFor(req.tenant).channels.join(', ') || 'no Slack channel yet'} only. Choose that channel, or send a direct message.` });
-  }
   try {
+    const refused = destination.type !== 'dm' && (await slackChannelRefusal(req.tenant, destination.channel));
+    if (refused) return res.status(403).json({ error: refused });
     const dest = await slack.resolveDestination(destination);
     const scope = agent === 'pulse' ? (t.source && t.source !== 'all' ? `${t.source} metrics · Tableau Pulse` : 'Tableau Pulse') : 'Tableau MCP';
     const { parent, replies } = slackLib.conversationMessages({ agent: agentName, sharedBy: req.user.name, client: req.tenant.clientName, scope, note, mention: dest.mention, turns: t.turns });
@@ -730,7 +725,7 @@ app.post('/api/messages', requireUser, (req, res) => {
 app.get('/api/messages/topics', requireUser, (req, res) => res.json({ topics: TOPICS }));
 
 // ── Portal capabilities (library, subscriptions, attention, links, authoring, feeds, activity) ──
-const features = registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret: env.sessionSecret, slack, slackLib, teams });
+const features = registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret: env.sessionSecret, slack, slackLib, teams, slackChannelRefusal });
 
 // ── React build (production) — BrowserRouter fallback to index.html ─────────
 const DIST = path.join(__dirname, '..', 'dist');

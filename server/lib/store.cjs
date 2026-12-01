@@ -71,33 +71,30 @@ function engagementsFor(user, tenant) {
 }
 
 /** Demo Slack destinations for a tenant when Slack isn't connected (display names only, nothing is posted). */
-function slackChannelsFor(tenant) {
+function demoSlackChannelsFor(tenant) {
   const slug = String(tenant.shortName || tenant.clientName).toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return [`#${slug}-apex-engagement`, `#${slug}-leadership`, `#${slug}-operations`, '@ Your Apex engagement lead'];
 }
 
-/**
- * Slack destinations for a tenant when Slack is connected: tenants.json 'slack' overrides config/tableau-content.json
- * 'slack'. channels = the ONLY channels this customer may post to (each customer has its own channel); enforced on the
- * server by slackChannelAllowed. people = optional suggested DM recipients, listed first (anyone in the workspace can
- * be messaged directly).
- */
-function slackDestinationsFor(tenant) {
-  const own = tenant.slack || {};
-  const base = content.slack || {};
-  const channels = (own.channels || base.channels || []).map((c) => `#${String(c).replace(/^#/, '')}`);
-  const people = (own.people || base.people || []).filter((p) => p && p.email);
-  return { channels, people };
-}
+/** "Northstar Enterprises" → "northstar-enterprises" (how Slack names a channel created from that name). */
+const slackSlug = (name) => String(name || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-/** May this tenant post to that channel? Case-insensitive, with or without the leading #. */
-function slackChannelAllowed(tenant, channel) {
-  const want = String(channel || '').trim().replace(/^#/, '').toLowerCase();
-  return Boolean(want) && slackDestinationsFor(tenant).channels.some((c) => c.replace(/^#/, '').toLowerCase() === want);
+/**
+ * This customer's Slack channel(s), found in Slack's own channel list — nothing is hard-coded, so renaming or adding a
+ * channel in Slack is picked up automatically. A channel belongs to a customer when its name is the customer's client
+ * name or short name as Slack writes it ("Northstar Enterprises" → #northstar-enterprises, "Crestline" → #crestline).
+ * A portfolio tenant ('clientNames') gets the channels of every client it spans. Exact names only, so an internal
+ * channel such as #crestline-apex-internal is never offered to the customer.
+ * channels: [{ id, name, ... }] from the Slack API.
+ */
+function slackChannelsFor(tenant, channels = []) {
+  const spans = (tenant.clientNames || []).map((n) => tenants.find((t) => t.clientName === n)).filter(Boolean);
+  const names = new Set([tenant, ...spans].flatMap((t) => [slackSlug(t.clientName), slackSlug(t.shortName)]).filter(Boolean));
+  return channels.filter((c) => names.has(String(c.name).toLowerCase()));
 }
 
 function publicUser(user) {
   return { id: user.id, name: user.name, title: user.title, email: user.email, persona: user.persona, roles: user.roles || [], attributes: user.attributes };
 }
 
-module.exports = { users, tenants, content, findUserById, tenantFor, entitlementsFor, canAccessView, publicUser, scopeFor, engagementsFor, slackChannelsFor, slackDestinationsFor, slackChannelAllowed };
+module.exports = { users, tenants, content, findUserById, tenantFor, entitlementsFor, canAccessView, publicUser, scopeFor, engagementsFor, demoSlackChannelsFor, slackChannelsFor };

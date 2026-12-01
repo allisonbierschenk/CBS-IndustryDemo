@@ -10,7 +10,7 @@
 // row-level security still apply; the portal adds its own entitlement checks on top.
 const crypto = require('crypto');
 
-module.exports = function registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret, slack, slackLib, teams }) {
+module.exports = function registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret, slack, slackLib, teams, slackChannelRefusal }) {
   const cfg = store.content;
   const ent = (tenant) => store.entitlementsFor(tenant);
   const fail = (res, e, status = 502) => {
@@ -229,9 +229,8 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
         return res.json({ ok: true, mock: true, id: item.id, label: dest.label, card });
       }
       if (!slack?.connected) return res.status(503).json({ error: 'Slack isn’t connected on this server (SLACK_BOT_TOKEN).' });
-      if (destination.type !== 'dm' && !store.slackChannelAllowed(req.tenant, destination.channel)) {
-        return res.status(403).json({ error: `${req.tenant.shortName} can post to ${store.slackDestinationsFor(req.tenant).channels.join(', ') || 'no Slack channel yet'} only. Choose that channel, or send a direct message.` });
-      }
+      const refused = destination.type !== 'dm' && (await slackChannelRefusal(req.tenant, destination.channel));
+      if (refused) return res.status(403).json({ error: refused });
       const dest = await slack.resolveDestination(destination);
       const { parent, replies } = slackLib.attentionMessages({ ...base, mention: dest.mention });
       const top = await slack.post(dest.channel, parent);
@@ -1003,15 +1002,14 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
 
     if (!slack?.connected) {
       const channel = destination.channel;
-      if (!store.slackChannelsFor(req.tenant).includes(channel)) return res.status(400).json({ error: 'Choose a channel' });
+      if (!store.demoSlackChannelsFor(req.tenant).includes(channel)) return res.status(400).json({ error: 'Choose a channel' });
       console.log(`→ [demo Slack] ${req.user.email} → ${channel}: "${String(message).slice(0, 200)}" (${worksheet}, ${n} rows)`);
       record(channel, true);
       return res.json({ ok: true, channel, label: channel, demo: true });
     }
-    if (destination.type !== 'dm' && !store.slackChannelAllowed(req.tenant, destination.channel)) {
-      return res.status(403).json({ error: `${req.tenant.shortName} can post to ${store.slackDestinationsFor(req.tenant).channels.join(', ') || 'no Slack channel yet'} only. Choose that channel, or send a direct message.` });
-    }
     try {
+      const refused = destination.type !== 'dm' && (await slackChannelRefusal(req.tenant, destination.channel));
+      if (refused) return res.status(403).json({ error: refused });
       const dest = await slack.resolveDestination(destination);
       const safeRows = (Array.isArray(rows) ? rows : []).slice(0, 200).filter((r) => r && typeof r === 'object');
       const cols = (Array.isArray(columns) ? columns : []).map(String).slice(0, 20);

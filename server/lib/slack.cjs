@@ -53,7 +53,8 @@ function createSlackClient({ token, fetchImpl = fetch } = {}) {
   // Channel name → { id, name, isPrivate }. Lists public channels plus private ones the app is in; cached briefly.
   let channelCache = { at: 0, list: [] };
   async function channels() {
-    if (Date.now() - channelCache.at < 5 * 60 * 1000) return channelCache.list;
+    // 60 s: a channel renamed or created in Slack shows up within a minute (the call takes ~0.3 s).
+    if (Date.now() - channelCache.at < 60 * 1000) return channelCache.list;
     const list = [];
     let cursor = '';
     for (let page = 0; page < 20; page++) {

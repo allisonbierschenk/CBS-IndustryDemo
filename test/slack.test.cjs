@@ -83,3 +83,13 @@ test('Needs attention: metrics in the parent, Pulse summary threaded, all within
   assert.strictEqual(replies.length, 1);
   assert.ok(JSON.stringify(replies[0]).includes('*Summary*'));
 });
+
+test('a customer’s channels are matched from Slack’s own list by client or short name, exact names only', () => {
+  const store = require('../server/lib/store.cjs');
+  const live = ['northstar-enterprises', 'crestline', 'crestline-apex-internal', 'helix-industries', 'general'].map((name, i) => ({ id: `C${i}`, name }));
+  const names = (id) => store.slackChannelsFor(store.tenants.find((t) => t.id === id), live).map((c) => c.name);
+  assert.deepStrictEqual(names('northstar'), ['northstar-enterprises']);
+  assert.deepStrictEqual(names('crestline'), ['crestline']); // not the -internal channel
+  assert.deepStrictEqual(names('west-portfolio').sort(), ['crestline', 'helix-industries']); // spans both clients
+  assert.deepStrictEqual(names('meridian'), []);
+});

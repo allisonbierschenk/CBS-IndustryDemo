@@ -300,10 +300,5 @@
         "downIsGood": true
       }
     ]
-  },
-  "slack": {
-    "_comment": "Suggested Slack destinations in the Send to Slack dialog (users can also type any #channel or email). Per-tenant override: 'slack' in server/data/tenants.json. Public channels work as-is; for a private channel run /invite @Apex Client Portal in it first. people: [{ name, email }] — email must match the person's Slack account.",
-    "channels": [],
-    "people": []
   }
 }
