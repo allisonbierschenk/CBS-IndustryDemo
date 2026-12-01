@@ -31,7 +31,7 @@ export default function ShareAttentionDialog({ metrics = [], onTrack = [], onClo
     try {
       const destination = app === 'teams' ? teamsPayload(teamsDest) : destinationPayload(dest);
       const r = await api('/api/attention/share', { method: 'POST', body: { app, note, destination } });
-      setState({ kind: 'sent', label: r.label, permalink: r.permalink, mock: r.mock, card: r.card, mentionChat: r.mentionChat, groupDm: r.groupDm });
+      setState({ kind: 'sent', label: r.label, permalink: r.permalink, mock: r.mock, card: r.card, groupDm: r.groupDm });
     } catch (err) {
       setState({ kind: 'error', message: err.message });
     }
@@ -62,15 +62,6 @@ export default function ShareAttentionDialog({ metrics = [], onTrack = [], onClo
                 {state.mock ? 'Teams isn’t connected, so nothing was sent. This is the card the portal would post.' : 'The off-track metrics are in the post; Pulse’s full summary is in the thread.'}
               </div>
             </div>
-            {state.mentionChat && (
-              <div className="notice info">
-                <Icon name="send" />
-                <div>
-                  <b>Group chat started with {state.mentionChat}</b>
-                  It links to the post, so you can pick it up together in Slack.
-                </div>
-              </div>
-            )}
             {state.card && <AdaptiveCardPreview card={state.card} />}
             <div className="modal-actions">
               {state.permalink && (
@@ -98,7 +89,7 @@ export default function ShareAttentionDialog({ metrics = [], onTrack = [], onClo
               <span className="slack-avatar">{me.user.name.split(' ').map((p) => p[0]).join('').slice(0, 2)}</span>
               <div>
                 <div className="slack-meta">
-                  <b>Apex Client Portal</b> <span>{app === 'teams' ? `${describeTeamsDestination(teamsDest, teamsDir)} · preview` : describeDestination(dest, slackDir.people)}</span>
+                  <b>{me.user.name}</b> <span>{app === 'teams' ? `${describeTeamsDestination(teamsDest, teamsDir)} · preview` : describeDestination(dest, slackDir.people)}</span>
                 </div>
                 <p>
                   <b>{me.user.name}</b> ({me.tenant.clientName}) shared <b>Needs attention</b> from their metrics

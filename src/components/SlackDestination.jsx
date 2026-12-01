@@ -1,4 +1,4 @@
-// Where a Slack share goes: the customer's own channel (optionally @mentioning someone) or a direct message.
+// Where a Slack share goes: the customer's own channel, OR a group chat between the sharer and one person (DM).
 // GET /api/slack/directory returns this customer's channel(s) (tenants.json 'slack.channels'; the server only allows
 // posting there) and every active person in the workspace, searchable by name, email or title. A typed email
 // that isn't in the list is still sent; Slack resolves it and the server reports a clear error if it doesn't exist.
@@ -12,13 +12,13 @@ export const isDestinationReady = (d) => (d.type === 'dm' ? /\S+@\S+\.\S+/.test(
 
 /** Payload for the API: only the fields for the chosen type. */
 export const destinationPayload = (d) =>
-  d.type === 'dm' ? { type: 'dm', person: d.person.trim() } : { type: 'channel', channel: `#${d.channel.trim().replace(/^#/, '')}`, ...(d.mention.trim() ? { mention: d.mention.trim() } : {}) };
+  d.type === 'dm' ? { type: 'dm', person: d.person.trim() } : { type: 'channel', channel: `#${d.channel.trim().replace(/^#/, '')}` };
 
 export const describeDestination = (d, people = []) => {
   const name = (email) => people.find((p) => p.email.toLowerCase() === email.trim().toLowerCase())?.name || email.trim();
-  if (d.type === 'dm') return d.person.trim() ? `Direct message to ${name(d.person)}` : 'Direct message';
+  if (d.type === 'dm') return d.person.trim() ? `Group chat: you + ${name(d.person)}` : 'Direct message';
   const ch = d.channel.trim() ? `#${d.channel.trim().replace(/^#/, '')}` : 'a channel';
-  return d.mention.trim() ? `${ch} · @${name(d.mention)}` : ch;
+  return ch;
 };
 
 // One shared fetch per page load: the directory changes rarely and the server caches it too.
@@ -48,9 +48,11 @@ export function useSlackDirectory() {
 const MAX_SHOWN = 50;
 
 /** Text box with a filtered dropdown. items: [{ value, label, detail, suggested }]. */
-function Picker({ id, label, optional, value, onChange, items, placeholder, loading, emptyText }) {
+function Picker({ id, label, optional, value, onChange, items, placeholder, loading, emptyText, display }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  // A chosen item shows by name ("Sam Patel"), not its raw value (their email); typing edits the search.
+  const shown = !open && display ? display(value) || value : value;
   const wrapRef = useRef(null);
   const listRef = useRef(null);
 
@@ -103,7 +105,7 @@ function Picker({ id, label, optional, value, onChange, items, placeholder, load
         <input
           id={id}
           className="input"
-          value={value}
+          value={shown}
           onChange={(e) => {
             onChange(e.target.value);
             setOpen(true);
@@ -188,10 +190,10 @@ export default function SlackDestination({ value, onChange }) {
   return (
     <div className="slack-dest">
       <div className="seg slack-seg" role="radiogroup" aria-label="Send to">
-        <button type="button" role="radio" aria-checked={value.type === 'channel'} onClick={() => set({ type: 'channel' })} disabled={noChannel} title={noChannel ? 'No Slack channel is set up for your company yet' : undefined}>
+        <button type="button" role="radio" aria-checked={value.type === 'channel'} onClick={() => set({ type: 'channel', mention: '' })} disabled={noChannel} title={noChannel ? 'No Slack channel is set up for your company yet' : undefined}>
           Channel
         </button>
-        <button type="button" role="radio" aria-checked={value.type === 'dm'} onClick={() => set({ type: 'dm' })}>
+        <button type="button" role="radio" aria-checked={value.type === 'dm'} onClick={() => set({ type: 'dm', mention: '' })}>
           Direct message
         </button>
       </div>
@@ -213,22 +215,12 @@ export default function SlackDestination({ value, onChange }) {
               <div className="slack-fixed-channel">{dir.loading ? 'Loading…' : channelItems[0]?.label}</div>
             )}
           </div>
-          <Picker
-            id={`${id}-at`}
-            label="@mention"
-            optional
-            value={value.mention}
-            onChange={(v) => set({ mention: v })}
-            items={peopleItems}
-            loading={dir.loading}
-            placeholder={dir.loading ? 'Loading people…' : 'Search by name or email'}
-            emptyText="No people found in the workspace."
-          />
         </div>
       ) : (
         <Picker
           id={`${id}-dm`}
-          label="Person"
+          display={(email) => peopleItems.find((p) => p.value.toLowerCase() === email.trim().toLowerCase())?.label}
+          label="Send to"
           value={value.person}
           onChange={(v) => set({ person: v })}
           items={peopleItems}
@@ -239,7 +231,7 @@ export default function SlackDestination({ value, onChange }) {
       )}
       {dir.error && <div className="error-msg">Couldn&apos;t load the Slack directory: {dir.error} You can still type a #channel or an email.</div>}
       <div className="muted slack-dest-hint">
-        {value.type === 'dm' ? 'They get a direct message from the Apex Client Portal app.' : noChannel ? 'No Slack channel is set up for your company yet — send a direct message instead.' : 'Your company’s channel. @mention someone to notify them.'}
+        {value.type === 'dm' ? 'Starts a Slack group chat between you and them (the portal app is in it too, to post the message). Nothing goes to your company’s channel.' : noChannel ? 'No Slack channel is set up for your company yet — send a direct message instead.' : 'Posted to your company’s channel. To talk with one person instead, choose Direct message.'}
       </div>
     </div>
   );

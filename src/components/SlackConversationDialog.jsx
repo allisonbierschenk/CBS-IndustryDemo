@@ -36,7 +36,7 @@ export default function SlackConversationDialog({ agent, agentName, conversation
         app === 'teams'
           ? await api('/api/teams/conversation', { method: 'POST', body: { agent, conversationId, note, destination: teamsPayload(teamsDest) } })
           : await api('/api/slack/conversation', { method: 'POST', body: { agent, conversationId, note, destination: destinationPayload(dest) } });
-      setState({ kind: 'sent', app, label: r.label, permalink: r.permalink, demo: r.demo, mock: r.mock, card: r.card, mentionChat: r.mentionChat, groupDm: r.groupDm });
+      setState({ kind: 'sent', app, label: r.label, permalink: r.permalink, demo: r.demo, mock: r.mock, card: r.card, groupDm: r.groupDm });
     } catch (err) {
       setState({ kind: 'error', message: err.message });
     }
@@ -71,15 +71,6 @@ export default function SlackConversationDialog({ agent, agentName, conversation
                     : `${questions.length} ${questions.length === 1 ? 'question' : 'questions'}, with the answers in the thread.`}
               </div>
             </div>
-            {state.mentionChat && (
-              <div className="notice info">
-                <Icon name="send" />
-                <div>
-                  <b>Group chat started with {state.mentionChat}</b>
-                  It links to the post, so you can pick it up together in Slack.
-                </div>
-              </div>
-            )}
             {state.card && <AdaptiveCardPreview card={state.card} />}
             <div className="modal-actions">
               {state.permalink && (
