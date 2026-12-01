@@ -79,6 +79,8 @@ export default function DataAgentChat() {
   const [loading, setLoading] = useState(false);
   const [slackOpen, setSlackOpen] = useState(false);
   const threadRef = useRef(null);
+  const panelRef = useRef(null);
+  const fabRef = useRef(null);
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -92,6 +94,31 @@ export default function DataAgentChat() {
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
+
+  // Click (or tap) anywhere outside the panel collapses it, and so does Escape. Not while a dialog opened from the
+  // panel is up (Share, Subscribe, Contact Apex) or for clicks inside one, or inside the "i" popover: those sit
+  // outside the panel in the DOM but belong to it.
+  useEffect(() => {
+    if (!open) return;
+    const overlayOpen = () => document.querySelector('.modal-backdrop');
+    const inside = (t) => panelRef.current?.contains(t) || fabRef.current?.contains(t) || t.closest?.('.modal-backdrop, .info-pop');
+    const onDown = (e) => {
+      if (slackOpen || overlayOpen() || inside(e.target)) return;
+      setOpen(false);
+    };
+    const onKey = (e) => e.key === 'Escape' && !slackOpen && !overlayOpen() && setOpen(false);
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    // The embedded Tableau dashboard is a cross-origin iframe: clicks in it never reach this document, but the
+    // window loses focus to it. Treat that as a click outside too.
+    const onBlur = () => setTimeout(() => document.activeElement?.tagName === 'IFRAME' && !slackOpen && !overlayOpen() && setOpen(false), 0);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [open, slackOpen]);
 
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: 'smooth' });
@@ -128,12 +155,12 @@ export default function DataAgentChat() {
 
   return (
     <>
-      <button className={`mcp-fab${open ? ' is-open' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? 'Close Data Agent' : 'Open Data Agent'} title="Data Agent: ask anything (Tableau MCP)">
+      <button ref={fabRef} className={`mcp-fab${open ? ' is-open' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? 'Close Data Agent' : 'Open Data Agent'} title="Data Agent: ask anything (Tableau MCP)">
         <Icon name={open ? 'close' : 'agent'} size={24} />
       </button>
 
       {open && (
-        <section className="mcp-panel" aria-label="Data Agent">
+        <section ref={panelRef} className="mcp-panel" aria-label="Data Agent">
           <header className="mcp-panel-head">
             <div>
               <div className="title-row mcp-title">
