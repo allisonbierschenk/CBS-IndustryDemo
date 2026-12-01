@@ -667,15 +667,17 @@ app.post('/api/slack/conversation', requireUser, async (req, res) => {
   try {
     const refused = destination.type !== 'dm' && (await slackChannelRefusal(req.tenant, destination.channel));
     if (refused) return res.status(403).json({ error: refused });
-    const dest = await slack.resolveDestination(destination);
+    const from = await slack.sharer(req.user.slackEmail || req.user.email);
+    const dest = await slack.resolveDestination(destination, { from });
     const scope = agent === 'pulse' ? (t.source && t.source !== 'all' ? `${t.source} metrics · Tableau Pulse` : 'Tableau Pulse') : 'Tableau MCP';
-    const { parent, replies } = slackLib.conversationMessages({ agent: agentName, sharedBy: req.user.name, client: req.tenant.clientName, scope, note, mention: dest.mention, turns: t.turns });
-    const top = await slack.post(dest.channel, parent);
-    for (const r of replies) await slack.post(dest.channel, { ...r, thread_ts: top.ts });
+    const { parent, replies } = slackLib.conversationMessages({ agent: agentName, sharedBy: req.user.name, sharerId: from?.id, client: req.tenant.clientName, scope, note, mention: dest.mention, turns: t.turns });
+    const as = from || { name: req.user.name };
+    const top = await slack.post(dest.channel, parent, { as });
+    for (const r of replies) await slack.post(dest.channel, { ...r, thread_ts: top.ts }, { as });
     const permalink = await slack.permalink(dest.channel, top.ts);
-    console.log(`→ Slack: ${req.user.email} sent a ${agentName} conversation (${t.turns.length} questions) to ${dest.label}`);
+    console.log(`→ Slack: ${req.user.email} sent a ${agentName} conversation (${t.turns.length} questions) to ${dest.label}${from ? ` as <@${from.id}>` : ' (sharer not in Slack)'}`);
     activity.record(req.user, req.tenant, 'slack-share', { kind: 'conversation', agent, channel: dest.label.slice(0, 120), questions: t.turns.length });
-    res.json({ ok: true, label: dest.label, permalink });
+    res.json({ ok: true, label: dest.label, permalink, sharerInSlack: Boolean(from), groupDm: dest.groupDm });
   } catch (e) {
     console.error('slack conversation error:', e.code || '', e.message);
     res.status(e.status || 502).json({ error: e.message });

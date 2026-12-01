@@ -231,14 +231,16 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       if (!slack?.connected) return res.status(503).json({ error: 'Slack isn’t connected on this server (SLACK_BOT_TOKEN).' });
       const refused = destination.type !== 'dm' && (await slackChannelRefusal(req.tenant, destination.channel));
       if (refused) return res.status(403).json({ error: refused });
-      const dest = await slack.resolveDestination(destination);
-      const { parent, replies } = slackLib.attentionMessages({ ...base, mention: dest.mention });
-      const top = await slack.post(dest.channel, parent);
-      for (const r of replies) await slack.post(dest.channel, { ...r, thread_ts: top.ts });
+      const from = await slack.sharer(req.user.slackEmail || req.user.email);
+      const dest = await slack.resolveDestination(destination, { from });
+      const { parent, replies } = slackLib.attentionMessages({ ...base, sharerId: from?.id, mention: dest.mention });
+      const as = from || { name: req.user.name };
+      const top = await slack.post(dest.channel, parent, { as });
+      for (const r of replies) await slack.post(dest.channel, { ...r, thread_ts: top.ts }, { as });
       const permalink = await slack.permalink(dest.channel, top.ts);
       console.log(`→ Slack: ${req.user.email} shared Needs attention (${base.metrics.length} off track) to ${dest.label}`);
       activity.record(req.user, req.tenant, 'slack-share', { kind: 'attention', channel: dest.label.slice(0, 120), metrics: base.metrics.length });
-      res.json({ ok: true, label: dest.label, permalink });
+      res.json({ ok: true, label: dest.label, permalink, sharerInSlack: Boolean(from), groupDm: dest.groupDm });
     } catch (e) {
       console.error('attention share error:', e.code || '', e.message);
       res.status(e.status || 502).json({ error: e.message });
@@ -1010,15 +1012,16 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     try {
       const refused = destination.type !== 'dm' && (await slackChannelRefusal(req.tenant, destination.channel));
       if (refused) return res.status(403).json({ error: refused });
-      const dest = await slack.resolveDestination(destination);
+      const from = await slack.sharer(req.user.slackEmail || req.user.email);
+      const dest = await slack.resolveDestination(destination, { from });
       const safeRows = (Array.isArray(rows) ? rows : []).slice(0, 200).filter((r) => r && typeof r === 'object');
       const cols = (Array.isArray(columns) ? columns : []).map(String).slice(0, 20);
-      const msg = slackLib.selectionMessage({ sharedBy: req.user.name, client: req.tenant.clientName, view: String(view || 'a dashboard').slice(0, 120), worksheet: String(worksheet || '').slice(0, 120), note: String(message).slice(0, 1000), mention: dest.mention, columns: cols, rows: safeRows });
-      const top = await slack.post(dest.channel, msg);
+      const msg = slackLib.selectionMessage({ sharedBy: req.user.name, sharerId: from?.id, client: req.tenant.clientName, view: String(view || 'a dashboard').slice(0, 120), worksheet: String(worksheet || '').slice(0, 120), note: String(message).slice(0, 1000), mention: dest.mention, columns: cols, rows: safeRows });
+      const top = await slack.post(dest.channel, msg, { as: from || { name: req.user.name } });
       const permalink = await slack.permalink(dest.channel, top.ts);
       console.log(`→ Slack: ${req.user.email} shared a selection (${worksheet}, ${n} rows) to ${dest.label}`);
       record(dest.label, false);
-      res.json({ ok: true, channel: dest.label, label: dest.label, permalink });
+      res.json({ ok: true, channel: dest.label, label: dest.label, permalink, sharerInSlack: Boolean(from), groupDm: dest.groupDm });
     } catch (e) {
       console.error('slack selection error:', e.code || '', e.message);
       res.status(e.status || 502).json({ error: e.message });

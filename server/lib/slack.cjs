@@ -50,6 +50,32 @@ function createSlackClient({ token, fetchImpl = fetch } = {}) {
     return json;
   }
 
+  // The token's granted scopes (from auth.test's x-oauth-scopes header), so features that need a newer scope switch
+  // on by themselves once the app is reinstalled with it. Cached for a minute.
+  let scopeCache = { at: 0, set: new Set() };
+  async function scopes() {
+    if (Date.now() - scopeCache.at < 60 * 1000) return scopeCache.set;
+    const res = await fetchImpl(`${API}auth.test`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    scopeCache = { at: Date.now(), set: new Set(String(res.headers.get('x-oauth-scopes') || '').split(',').map((x) => x.trim()).filter(Boolean)) };
+    return scopeCache.set;
+  }
+
+  /**
+   * The sharer's own Slack account, or null. Looked up by their Slack email (users.json 'slackEmail', else their
+   * portal email). Gives the post their name and avatar, and lets a DM become a group chat with them in it.
+   */
+  async function sharer(email) {
+    if (!email) return null;
+    try {
+      const j = await call('users.lookupByEmail', { email }, { get: true });
+      if (j.user.deleted || j.user.is_bot) return null;
+      return { id: j.user.id, name: j.user.profile?.real_name || j.user.name, avatar: j.user.profile?.image_192 || j.user.profile?.image_72 || null };
+    } catch (e) {
+      if (e.code === 'users_not_found') return null;
+      throw e;
+    }
+  }
+
   // Channel name → { id, name, isPrivate }. Lists public channels plus private ones the app is in; cached briefly.
   let channelCache = { at: 0, list: [] };
   async function channels() {
@@ -109,29 +135,36 @@ function createSlackClient({ token, fetchImpl = fetch } = {}) {
   }
 
   /**
-   * Resolve where a share goes.
+   * Resolve where a share goes, for a share sent by `from` (the sharer's Slack account, or null).
    * dest: { type: 'channel', channel: '#name', mention?: email } | { type: 'dm', person: email }
-   * → { channel: id to post to, label: shown to the user, mention: '<@U…>' | '' }
+   * A DM with a known sharer opens a GROUP DM (sharer + recipient + this app), so the recipient can reply to the
+   * sharer right there; that needs mpim:write. Otherwise it's a 1:1 DM from the app.
+   * → { channel, label, mention: '<@U…>' | '', groupDm: boolean }
    */
-  async function resolveDestination(dest) {
+  async function resolveDestination(dest, { from = null } = {}) {
     if (dest?.type === 'dm') {
       const user = await resolveUser(dest.person);
       if (user.isBot) throw new SlackError('cannot_dm_bot');
-      const im = await call('conversations.open', { users: user.id });
-      return { channel: im.channel.id, label: `a direct message to ${user.name}`, mention: '' };
+      const group = from && from.id !== user.id && (await scopes()).has('mpim:write');
+      const im = await call('conversations.open', { users: group ? `${from.id},${user.id}` : user.id });
+      return { channel: im.channel.id, label: group ? `a group chat with ${user.name} and you` : `a direct message to ${user.name}`, mention: '', groupDm: Boolean(group) };
     }
     const ch = await resolveChannel(dest?.channel);
     const user = dest?.mention ? await resolveUser(dest.mention) : null;
-    return { channel: ch.id, label: `#${ch.name}${user ? ` (mentioning ${user.name})` : ''}`, mention: user ? `<@${user.id}>` : '' };
+    return { channel: ch.id, label: `#${ch.name}${user ? ` (mentioning ${user.name})` : ''}`, mention: user ? `<@${user.id}>` : '', groupDm: false };
   }
 
-  const post = (channel, { text, blocks, thread_ts }) => call('chat.postMessage', { channel, text, blocks, thread_ts, unfurl_links: false, unfurl_media: false });
+  /** as: { name, avatar } posts under that person's name and picture (needs chat:write.customize; else ignored). */
+  const post = async (channel, { text, blocks, thread_ts }, { as = null } = {}) => {
+    const custom = as && (await scopes()).has('chat:write.customize') ? { username: as.name, ...(as.avatar ? { icon_url: as.avatar } : {}) } : {};
+    return call('chat.postMessage', { channel, text, blocks, thread_ts, unfurl_links: false, unfurl_media: false, ...custom });
+  };
   const permalink = (channel, ts) =>
     call('chat.getPermalink', { channel, message_ts: ts }, { get: true })
       .then((j) => j.permalink)
       .catch(() => null);
 
-  return { connected, call, channels, people, resolveChannel, resolveUser, resolveDestination, post, permalink };
+  return { connected, call, scopes, sharer, channels, people, resolveChannel, resolveUser, resolveDestination, post, permalink };
 }
 
 // ── Formatting ───────────────────────────────────────────────────────────────
@@ -196,6 +229,8 @@ function chunk(text, max = 2900) {
   return out;
 }
 
+/** The sharer: a real @mention when they're in Slack (clickable, opens their profile / a DM), else their name in bold. */
+const who = (name, id) => (id ? `<@${id}>` : `*${esc(name)}*`);
 const section = (text) => ({ type: 'section', text: { type: 'mrkdwn', text } });
 const context = (text) => ({ type: 'context', elements: [{ type: 'mrkdwn', text }] });
 const trunc = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s));
@@ -205,14 +240,14 @@ const trunc = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…
  * threaded reply per question with the full answer — keeps the channel readable and long chats under limits.
  * turns: [{ question, answer }]
  */
-function conversationMessages({ agent, sharedBy, client, scope, note, mention, turns }) {
+function conversationMessages({ sharerId, agent, sharedBy, client, scope, note, mention, turns }) {
   const n = turns.length;
   const questions = turns.map((t, i) => `${i + 1}. ${esc(trunc(t.question, 200))}`).join('\n');
-  const intro = `${mention ? `${mention} ` : ''}*${esc(sharedBy)}* (${esc(client)}) shared a *${esc(agent)}* conversation`;
+  const intro = `${mention ? `${mention} ` : ''}${who(sharedBy, sharerId)} (${esc(client)}) shared a *${esc(agent)}* conversation`;
   const parentBlocks = [section(intro)];
   if (note?.trim()) parentBlocks.push(section(`>${esc(note.trim()).replace(/\n/g, '\n>')}`));
   parentBlocks.push(section(chunk(`*${n === 1 ? 'Question' : `${n} questions`}*\n${questions}`)[0]));
-  parentBlocks.push(context(`${scope ? `${esc(scope)} · ` : ''}Full answers in the thread · From the Apex Client Value Intelligence portal`));
+  parentBlocks.push(context(`${scope ? `${esc(scope)} · ` : ''}Full answers in the thread · ${sharerId ? `Reply in the thread to talk with <@${sharerId}>` : 'From the Apex Client Value Intelligence portal'}`));
   const parent = { text: `${mention ? `${mention} ` : ''}${sharedBy} shared a ${agent} conversation: “${trunc(turns[0]?.question || '', 120)}”`, blocks: parentBlocks };
 
   const replies = [];
@@ -231,9 +266,9 @@ function conversationMessages({ agent, sharedBy, client, scope, note, mention, t
  * The Home page "Needs attention" summary: one post with the note, the off-track metrics (issue / expected /
  * drivers) and the on-track list; Pulse's full summary goes in the thread.
  */
-function attentionMessages({ sharedBy, client, note, mention, summary, metrics = [], onTrack = [], generatedAt, link }) {
+function attentionMessages({ sharerId, sharedBy, client, note, mention, summary, metrics = [], onTrack = [], generatedAt, link }) {
   const when = generatedAt ? new Date(generatedAt).toUTCString().replace(/:\d\d GMT$/, ' UTC') : '';
-  const blocks = [section(`${mention ? `${mention} ` : ''}*${esc(sharedBy)}* (${esc(client)}) shared *Needs attention* from their metrics`)];
+  const blocks = [section(`${mention ? `${mention} ` : ''}${who(sharedBy, sharerId)} (${esc(client)}) shared *Needs attention* from their metrics`)];
   if (note?.trim()) blocks.push(section(`>${esc(note.trim()).replace(/\n/g, '\n>')}`));
   for (const m of metrics.slice(0, 8)) {
     const lines = [`:small_red_triangle_down: *${esc(m.name)}*${m.source ? `  _${esc(m.source)}_` : ''}`, m.issue && `*Issue:* ${toMrkdwn(m.issue)}`, m.expectation && `*Expected:* ${toMrkdwn(m.expectation)}`, m.drivers?.length && `*Driven by:* ${esc(m.drivers.join(' · '))}`].filter(Boolean);
@@ -250,7 +285,7 @@ function attentionMessages({ sharedBy, client, note, mention, summary, metrics =
 }
 
 /** Message for a chart mark selection: the note plus the selected rows as a fixed-width table. */
-function selectionMessage({ sharedBy, client, view, worksheet, note, mention, columns, rows }) {
+function selectionMessage({ sharerId, sharedBy, client, view, worksheet, note, mention, columns, rows }) {
   const MAX_ROWS = 25;
   const cols = (columns?.length ? columns : Object.keys(rows?.[0] || {})).slice(0, 8);
   const shown = (rows || []).slice(0, MAX_ROWS);
@@ -261,7 +296,7 @@ function selectionMessage({ sharedBy, client, view, worksheet, note, mention, co
   if (table.length > 2800) table = `${table.slice(0, 2800)}\n…`;
   const more = (rows?.length || 0) - shown.length;
 
-  const blocks = [section(`${mention ? `${mention} ` : ''}*${esc(sharedBy)}* (${esc(client)}) shared a selection from *${esc(view)}*`)];
+  const blocks = [section(`${mention ? `${mention} ` : ''}${who(sharedBy, sharerId)} (${esc(client)}) shared a selection from *${esc(view)}*`)];
   if (note?.trim()) blocks.push(section(`>${esc(note.trim()).replace(/\n/g, '\n>')}`));
   if (cols.length && shown.length) blocks.push(section(`*${esc(worksheet)}* · ${rows.length} selected\n\`\`\`${esc(table)}\`\`\``));
   blocks.push(context(`${more > 0 ? `+${more} more rows not shown · ` : ''}From the Apex Client Value Intelligence portal`));

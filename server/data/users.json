@@ -211,5 +211,6 @@
         "activity"
       ]
     }
-  ]
+  ],
+  "_slackEmail": "Optional per user: 'slackEmail' = the email of the Slack account that plays this persona (defaults to 'email'). When it matches a Slack user, shares appear under that person's name and picture, tag them, and a DM opens a group chat with them and the recipient so the conversation continues in Slack."
 }

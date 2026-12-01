@@ -62,8 +62,8 @@ test('destination: DM opens a conversation; channel resolves by name and adds th
     return { status: 200, headers: new Map(), json: async () => body };
   };
   const slack = createSlackClient({ token: 'xoxb-test', fetchImpl: fake });
-  assert.deepStrictEqual(await slack.resolveDestination({ type: 'dm', person: 'pat@x.com' }), { channel: 'D1', label: 'a direct message to Pat Lee', mention: '' });
-  assert.deepStrictEqual(await slack.resolveDestination({ type: 'channel', channel: '#General', mention: 'pat@x.com' }), { channel: 'C1', label: '#general (mentioning Pat Lee)', mention: '<@U9>' });
+  assert.deepStrictEqual(await slack.resolveDestination({ type: 'dm', person: 'pat@x.com' }), { channel: 'D1', label: 'a direct message to Pat Lee', mention: '', groupDm: false });
+  assert.deepStrictEqual(await slack.resolveDestination({ type: 'channel', channel: '#General', mention: 'pat@x.com' }), { channel: 'C1', label: '#general (mentioning Pat Lee)', mention: '<@U9>', groupDm: false });
   await assert.rejects(slack.resolveDestination({ type: 'channel', channel: '#nope' }), /doesn’t exist/);
   await assert.rejects(slack.resolveDestination({ type: 'dm', person: 'not-an-email' }), /No one in the Slack workspace/);
 });
@@ -92,4 +92,30 @@ test('a customer’s channels are matched from Slack’s own list by client or s
   assert.deepStrictEqual(names('crestline'), ['crestline']); // not the -internal channel
   assert.deepStrictEqual(names('west-portfolio').sort(), ['crestline', 'helix-industries']); // spans both clients
   assert.deepStrictEqual(names('meridian'), []);
+});
+
+test('sharer in Slack: tagged in the post, and a DM becomes a group chat only with mpim:write', async () => {
+  const opened = [];
+  const fake = (scopes) => async (url, opts) => {
+    const method = url.replace('https://slack.com/api/', '').split('?')[0];
+    if (method === 'auth.test') return { status: 200, headers: new Map([['x-oauth-scopes', scopes]]), json: async () => ({ ok: true }) };
+    if (method === 'conversations.open') opened.push(JSON.parse(opts.body).users);
+    const body = {
+      'users.lookupByEmail': { ok: true, user: { id: url.includes('dana') ? 'UDANA' : 'URECIP', name: 'x', profile: { real_name: url.includes('dana') ? 'Dana Whitfield' : 'Pat Lee', image_192: 'https://img/d.png' } } },
+      'conversations.open': { ok: true, channel: { id: 'G1' } },
+      'chat.postMessage': { ok: true, ts: '1.1' }
+    }[method];
+    return { status: 200, headers: new Map(), json: async () => body };
+  };
+  const without = createSlackClient({ token: 'xoxb-t', fetchImpl: fake('chat:write,im:write') });
+  const from = await without.sharer('dana@x.com');
+  assert.deepStrictEqual(from, { id: 'UDANA', name: 'Dana Whitfield', avatar: 'https://img/d.png' });
+  assert.strictEqual((await without.resolveDestination({ type: 'dm', person: 'pat@x.com' }, { from })).groupDm, false);
+  const withScopes = createSlackClient({ token: 'xoxb-t', fetchImpl: fake('chat:write,im:write,mpim:write,chat:write.customize') });
+  const d = await withScopes.resolveDestination({ type: 'dm', person: 'pat@x.com' }, { from });
+  assert.strictEqual(d.groupDm, true);
+  assert.deepStrictEqual(opened, ['URECIP', 'UDANA,URECIP']);
+  const { parent } = conversationMessages({ agent: 'Pulse Agent', sharedBy: 'Dana Whitfield', sharerId: 'UDANA', client: 'Northstar', turns: [{ question: 'q', answer: 'a' }] });
+  const all = JSON.stringify(parent.blocks);
+  assert.ok(all.includes('<@UDANA> (Northstar)') && all.includes('Reply in the thread to talk with <@UDANA>'));
 });
