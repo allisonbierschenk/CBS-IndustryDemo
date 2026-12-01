@@ -4,6 +4,7 @@
 // that isn't in the list is still sent; Slack resolves it and the server reports a clear error if it doesn't exist.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
+import { useSession } from '../context/SessionContext.jsx';
 
 export const emptyDestination = () => ({ type: 'channel', channel: '', mention: '', person: '' });
 
@@ -23,10 +24,14 @@ export const describeDestination = (d, people = []) => {
 // One shared fetch per page load: the directory changes rarely and the server caches it too.
 let directoryPromise = null;
 export function useSlackDirectory() {
+  const { me } = useSession();
+  const userId = me?.user?.id;
   const [dir, setDir] = useState({ loading: true, channels: [], people: [] });
   useEffect(() => {
     let alive = true;
-    directoryPromise = directoryPromise || api('/api/slack/directory');
+    // Cached per signed-in user: a cache shared across sign-ins showed the previous user's channel (verified
+    // 2026-12-01: Dana / Northstar saw #crestline after switching from Priya).
+    if (directoryPromise?.userId !== userId) directoryPromise = Object.assign(api('/api/slack/directory'), { userId });
     directoryPromise
       .then((d) => alive && setDir({ loading: false, ...d }))
       .catch((e) => {
@@ -36,7 +41,7 @@ export function useSlackDirectory() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [userId]);
   return dir;
 }
 
@@ -156,12 +161,14 @@ export default function SlackDestination({ value, onChange }) {
   const noChannel = !dir.loading && !dir.channels.length;
 
   // Each customer has its own channel: preselect it (or switch to DM if they have none).
+  // Keep the chosen channel one of THIS customer's channels (the list changes when the user switches).
   useEffect(() => {
     if (dir.loading) return;
-    if (dir.channels.length && !value.channel) set({ channel: dir.channels[0].name });
-    else if (noChannel && value.type === 'channel') set({ type: 'dm' });
+    const valid = dir.channels.some((c) => c.name === value.channel);
+    if (dir.channels.length && !valid) set({ channel: dir.channels[0].name });
+    else if (noChannel && value.type === 'channel') set({ type: 'dm', channel: '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dir.loading]);
+  }, [dir.loading, dir.channels]);
 
   const channelItems = useMemo(
     () =>
@@ -192,15 +199,19 @@ export default function SlackDestination({ value, onChange }) {
       {value.type === 'channel' ? (
         <div className="slack-dest-row">
           <div className="field">
-            <label htmlFor={`${id}-ch`}>Channel</label>
-            <select id={`${id}-ch`} className="input" value={value.channel} onChange={(e) => set({ channel: e.target.value })} disabled={dir.loading || channelItems.length < 2}>
-              {dir.loading && <option value="">Loading…</option>}
-              {channelItems.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+            <span className="field-label">Channel</span>
+            {channelItems.length > 1 ? (
+              <select className="input" aria-label="Channel" value={value.channel} onChange={(e) => set({ channel: e.target.value })}>
+                {channelItems.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              // One channel per customer: show it as a plain value, not a control.
+              <div className="slack-fixed-channel">{dir.loading ? 'Loading…' : channelItems[0]?.label}</div>
+            )}
           </div>
           <Picker
             id={`${id}-at`}

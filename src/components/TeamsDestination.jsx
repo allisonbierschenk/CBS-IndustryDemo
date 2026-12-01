@@ -2,6 +2,7 @@
 // or a chat with a person. The directory comes from GET /api/teams/directory — mock data, no Teams tenant.
 import { useEffect, useId, useState } from 'react';
 import { api } from '../lib/api.js';
+import { useSession } from '../context/SessionContext.jsx';
 
 export const emptyTeamsDestination = () => ({ type: 'channel', channel: '', mention: '', person: '' });
 export const isTeamsDestinationReady = (d) => (d.type === 'chat' ? Boolean(d.person) : Boolean(d.channel));
@@ -9,10 +10,14 @@ export const teamsPayload = (d) => (d.type === 'chat' ? { type: 'chat', person: 
 
 let directoryPromise = null;
 export function useTeamsDirectory() {
+  const { me } = useSession();
+  const userId = me?.user?.id;
   const [dir, setDir] = useState({ loading: true, channels: [], people: [], team: '' });
   useEffect(() => {
     let alive = true;
-    directoryPromise = directoryPromise || api('/api/teams/directory');
+    // Cached per signed-in user: a cache shared across sign-ins showed the previous user's channel (verified
+    // 2026-12-01: Dana / Northstar saw #crestline after switching from Priya).
+    if (directoryPromise?.userId !== userId) directoryPromise = Object.assign(api('/api/teams/directory'), { userId });
     directoryPromise
       .then((d) => alive && setDir({ loading: false, ...d }))
       .catch((e) => {
@@ -22,7 +27,7 @@ export function useTeamsDirectory() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [userId]);
   return dir;
 }
 
@@ -40,12 +45,14 @@ export default function TeamsDestination({ value, onChange }) {
 
   useEffect(() => {
     if (dir.loading) return;
+    // Keep choices inside THIS customer's directory (it changes when the user switches).
     const patch = {};
-    if (!value.channel && dir.channels[0]) patch.channel = dir.channels[0].id;
-    if (!value.person && dir.people[0]) patch.person = dir.people[0].email;
+    if (!dir.channels.some((c) => c.id === value.channel) && dir.channels[0]) patch.channel = dir.channels[0].id;
+    if (!dir.people.some((p) => p.email === value.person) && dir.people[0]) patch.person = dir.people[0].email;
+    if (value.mention && !dir.people.some((p) => p.email === value.mention)) patch.mention = '';
     if (Object.keys(patch).length) set(patch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dir.loading]);
+  }, [dir.loading, dir.channels, dir.people]);
 
   const people = (
     <>
