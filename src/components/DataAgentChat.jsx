@@ -2,10 +2,11 @@
 // Tableau MCP server. The server forwards the signed-in user's own Tableau session to MCP (passthrough
 // auth), so every query runs as them and row-level security applies. Each answer shows its MCP tool calls.
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useSession } from '../context/SessionContext.jsx';
 import Icon from './Icon.jsx';
+import SlackConversationDialog from './SlackConversationDialog.jsx';
 import InfoTip from './InfoTip.jsx';
 import { SubscribeDialog } from './SubscribeButton.jsx';
 import { useContact } from '../context/ContactContext.jsx';
@@ -76,6 +77,7 @@ export default function DataAgentChat() {
   const [conversationId, setConversationId] = useState(null);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [slackOpen, setSlackOpen] = useState(false);
   const threadRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -144,9 +146,16 @@ export default function DataAgentChat() {
               </div>
             </div>
             {messages.length > 0 && (
-              <button className="link-btn" onClick={reset}>
-                New chat
-              </button>
+              <div className="mcp-head-actions">
+                {conversationId && messages.some((m) => m.role === 'assistant') && (
+                  <button className="link-btn" onClick={() => setSlackOpen(true)} disabled={loading} title="Share this conversation to Slack or Microsoft Teams">
+                    Share
+                  </button>
+                )}
+                <button className="link-btn" onClick={reset}>
+                  New chat
+                </button>
+              </div>
             )}
           </header>
 
@@ -189,12 +198,23 @@ export default function DataAgentChat() {
               ) : (
                 <div key={i} className="mcp-answer">
                   <PulseMarkup text={m.content} />
-                  {m.images?.map((img, j) => (
-                    <figure key={j} className="mcp-image">
-                      <img src={img.src} alt={`${img.view} (from Tableau, via MCP get-view-image)`} />
-                      <figcaption className="muted">{img.view} · get-view-image</figcaption>
-                    </figure>
-                  ))}
+                  {m.images?.map((img, j) =>
+                    img.unavailable ? (
+                      // Tableau rendered its sign-in page instead of the view (server/lib/signInImage.cjs).
+                      <div key={j} className="mcp-image-unavailable">
+                        <span>Tableau couldn&apos;t render a picture of {img.view}.</span>
+                        <Link className="btn btn-dark btn-sm" to={VIEW_PATH[img.key] || '/dashboards'}>
+                          <Icon name="dashboard" />
+                          Open dashboard
+                        </Link>
+                      </div>
+                    ) : (
+                      <figure key={j} className="mcp-image">
+                        <img src={img.src} alt={`${img.view} (from Tableau, via MCP get-view-image)`} />
+                        <figcaption className="muted">{img.view} · get-view-image</figcaption>
+                      </figure>
+                    )
+                  )}
                   {m.action && <ActionCard action={m.action} views={prep?.datasources} />}
                   <Steps steps={m.steps} />
                 </div>
@@ -237,6 +257,15 @@ export default function DataAgentChat() {
           </form>
           )}
         </section>
+      )}
+      {slackOpen && (
+        <SlackConversationDialog
+          agent="data"
+          agentName="Data Agent"
+          conversationId={conversationId}
+          questions={messages.filter((m) => m.role === 'user').map((m) => m.text)}
+          onClose={() => setSlackOpen(false)}
+        />
       )}
     </>
   );

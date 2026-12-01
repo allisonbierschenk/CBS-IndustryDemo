@@ -119,7 +119,7 @@ export default function SelectionActions({ viz, title, ignoreWorksheets = [], ex
               </button>
               <button className="btn btn-sel btn-sm" onClick={() => setSlack(true)}>
                 <Icon name="send" />
-                Share to Slack
+                Share to Slack / Teams
               </button>
               <button className="btn btn-sel btn-sm" onClick={schedule}>
                 <Icon name="calendar" />

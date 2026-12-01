@@ -138,7 +138,7 @@ const FEATURES = [
   F('mcpAgent', 'ai', 'Data Agent (Tableau MCP)', (p) => ({
     title: 'Data, agents and workflows over MCP',
     where: 'Chat bubble, bottom-right of every page',
-    do: 'Open the chat bubble and use the suggested questions in order: (1) “Which service line delivered the most business value?” — data over MCP. (2) “Show me my Value Intelligence dashboard” — the dashboard image arrives over MCP. (3) “Why is my Engagement Health metric down?” — the Data Agent calls Tableau Pulse’s own AI agent over MCP. (4) “Which engagement is most off track?” — it proposes a next step; click it to schedule a review with Apex. Expand the tool calls: each is tagged Data, Agent or Workflow. Then switch client and ask again: different numbers.',
+    do: 'Open the chat bubble and use the suggested questions in order: (1) “Which service line delivered the most business value?” — data over MCP. (2) “Show me my Value Intelligence dashboard” — the dashboard image arrives over MCP. (3) “How is my Engagement Health trending?” — the Data Agent calls Tableau Pulse’s own AI agent over MCP. (4) “Which engagement is most off track?” — it proposes a next step; click it to schedule a review with Apex. Expand the tool calls: each is tagged Data, Agent or Workflow. Then switch client and ask again: different numbers.',
     say: 'Any AI agent gets governed Tableau data, Tableau’s own agents, and a path to action — all with each client’s security intact.',
     money: 'Ask-anything AI as a premium portal feature, without copying client data into an AI platform.',
     tech: ['mcp', 'vds', 'pulse', 'rls'],
@@ -302,7 +302,7 @@ const FEATURES = [
   F('actions', 'bi', 'Act on a selection (Slack, schedule, download)', () => ({
     title: 'Act on what you see',
     where: 'Any dashboard',
-    do: 'Select marks: Share to Slack, Schedule with Apex, or Download rows.',
+    do: 'Select marks: Share to Slack / Teams, Schedule with Apex, or Download rows.',
     say: 'Every insight leads somewhere — to a person, a meeting or a spreadsheet.',
     money: 'Schedule with Apex turns a chart into a meeting request with the data attached.',
     tech: ['embed'],

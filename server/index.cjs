@@ -18,6 +18,8 @@ const { createRefresher } = require('./lib/refresh.cjs');
 const activity = require('./lib/activity.cjs');
 const registerFeatures = require('./routes/features.cjs');
 const store = require('./lib/store.cjs');
+const slackLib = require('./lib/slack.cjs');
+const teams = require('./lib/teams.cjs');
 
 const env = {
   server: (process.env.TABLEAU_SERVER || '').replace(/\/+$/, ''),
@@ -42,6 +44,10 @@ if (!env.sessionSecret || env.sessionSecret.length < 32) {
   env.sessionSecret = crypto.randomBytes(32).toString('hex');
   console.warn('⚠ SESSION_SECRET not set — using a temporary one (you will be signed out when the server restarts).');
 }
+
+// Slack (Send to Slack). Without SLACK_BOT_TOKEN the dialogs stay in demo mode and nothing is posted.
+const slack = slackLib.createSlackClient({ token: process.env.SLACK_BOT_TOKEN });
+if (process.env.SLACK_BOT_TOKEN && !slack.connected) console.warn('⚠ SLACK_BOT_TOKEN should be a bot token (xoxb-…); Slack sharing is in demo mode.');
 
 const SESSION_COOKIE = 'apex_session';
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -260,6 +266,7 @@ app.get('/api/me', (req, res) => {
       authoring: (store.content.authoring?.requires || []).every((r) => ent.has(r)),
       activityLog: (user.roles || []).includes('activity'),
       slackChannels: store.slackChannelsFor(tenant),
+      slack: slack.connected ? { connected: true, ...store.slackDestinationsFor(tenant) } : { connected: false },
       pulseGoals: ent.has('goals'),
       benchmarks: { price: store.content.benchmarks?.price || null, cover: store.content.benchmarks?.cover || null }
     }
@@ -559,7 +566,10 @@ app.get('/api/mcp/context', requireUser, async (req, res) => {
       suggested: [
         'Which service line delivered the most business value?',
         'Show me my Value Intelligence dashboard',
-        'Why is my Engagement Health metric down?',
+        // Must hold for every client. Crestline's Engagement Health isn't down, and Pulse answers "why…down" and
+        // "what's driving…" with not_enough_information for a stable metric; a trend question answers for every client
+        // (verified 2026-12-01).
+        'How is my Engagement Health trending?',
         'Which engagement is most off track?'
       ]
     });
@@ -596,6 +606,110 @@ app.post('/api/mcp/chat', requireUser, async (req, res) => {
   }
 });
 
+// ── Send a whole AI chat conversation to Slack ──────────────────────────────
+// The transcript comes from the server's own copy of the conversation (not the browser), and only the
+// signed-in user's own conversations can be sent. destination: { type: 'channel', channel, mention? } | { type: 'dm', person }.
+const plainQuestion = (s) => String(s || '').replace(/<[^>]+>/g, '').trim();
+function transcriptFor(agent, conversationId, userId) {
+  const c = (agent === 'pulse' ? conversations : mcpConversations).get(String(conversationId || ''));
+  if (!c || c.userId !== userId) return null;
+  const turns = [];
+  for (const m of c.messages) {
+    const role = m.role === 'ROLE_USER' || m.role === 'user' ? 'user' : m.role === 'ROLE_ASSISTANT' || m.role === 'assistant' ? 'assistant' : null;
+    if (role === 'user') turns.push({ question: plainQuestion(m.content), answer: '' });
+    else if (role === 'assistant' && turns.length) turns[turns.length - 1].answer = String(m.content || '');
+  }
+  return { turns: turns.filter((t) => t.question), source: c.source };
+}
+
+// Where the signed-in user can send: every channel the app can post to (public channels, plus private ones it was
+// invited to) and the active people in the workspace. Configured suggestions (store.slackDestinationsFor) come first.
+app.get('/api/slack/directory', requireUser, async (req, res) => {
+  if (!slack.connected) return res.json({ connected: false, channels: [], people: [] });
+  try {
+    const [channels, people] = await Promise.all([slack.channels(), slack.people()]);
+    const pinned = store.slackDestinationsFor(req.tenant);
+    const allowed = new Set(pinned.channels.map((c) => c.replace(/^#/, '').toLowerCase()));
+    // Configured for this customer but not found in Slack (renamed, archived, or private without the app invited).
+    const missing = pinned.channels.filter((c) => !channels.some((x) => x.name.toLowerCase() === c.replace(/^#/, '').toLowerCase()));
+    if (missing.length) console.warn(`⚠ slack: ${req.tenant.id} channel(s) not visible to the app: ${missing.join(', ')}`);
+    const pinnedPpl = new Set(pinned.people.map((p) => p.email.toLowerCase()));
+    const rank = (yes) => (yes ? 0 : 1);
+    res.json({
+      connected: true,
+      // Only this customer's own channel(s): never list other customers' channels.
+      channels: channels
+        .filter((c) => allowed.has(c.name.toLowerCase()))
+        .map((c) => ({ name: `#${c.name}`, isPrivate: c.isPrivate, members: c.members, purpose: String(c.purpose).slice(0, 120) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      missingChannels: missing,
+      people: people
+        .map((p) => ({ ...p, suggested: pinnedPpl.has(p.email.toLowerCase()) }))
+        .sort((a, b) => rank(a.suggested) - rank(b.suggested) || a.name.localeCompare(b.name))
+    });
+  } catch (e) {
+    console.error('slack directory error:', e.code || '', e.message);
+    res.status(e.status || 502).json({ error: e.message });
+  }
+});
+
+app.post('/api/slack/conversation', requireUser, async (req, res) => {
+  const agent = req.body?.agent === 'data' ? 'data' : 'pulse';
+  const note = String(req.body?.note || '').slice(0, 1000);
+  const destination = req.body?.destination || {};
+  const t = transcriptFor(agent, req.body?.conversationId, req.user.id);
+  if (!t || !t.turns.length) return res.status(404).json({ error: 'This conversation has expired or has nothing to send yet. Ask a question first.' });
+  const agentName = agent === 'pulse' ? 'Pulse Agent' : 'Data Agent';
+  const target = destination.type === 'dm' ? `dm:${destination.person}` : `${destination.channel}${destination.mention ? ` @${destination.mention}` : ''}`;
+
+  if (!slack.connected) {
+    console.log(`→ [demo Slack] ${req.user.email} → ${target}: ${agentName} conversation (${t.turns.length} questions)`);
+    activity.record(req.user, req.tenant, 'slack-share', { kind: 'conversation', agent, channel: String(target).slice(0, 120), questions: t.turns.length, demo: true });
+    return res.json({ ok: true, demo: true, label: String(destination.type === 'dm' ? destination.person : destination.channel) });
+  }
+  if (destination.type !== 'dm' && !store.slackChannelAllowed(req.tenant, destination.channel)) {
+    return res.status(403).json({ error: `${req.tenant.shortName} can post to ${store.slackDestinationsFor(req.tenant).channels.join(', ') || 'no Slack channel yet'} only. Choose that channel, or send a direct message.` });
+  }
+  try {
+    const dest = await slack.resolveDestination(destination);
+    const scope = agent === 'pulse' ? (t.source && t.source !== 'all' ? `${t.source} metrics · Tableau Pulse` : 'Tableau Pulse') : 'Tableau MCP';
+    const { parent, replies } = slackLib.conversationMessages({ agent: agentName, sharedBy: req.user.name, client: req.tenant.clientName, scope, note, mention: dest.mention, turns: t.turns });
+    const top = await slack.post(dest.channel, parent);
+    for (const r of replies) await slack.post(dest.channel, { ...r, thread_ts: top.ts });
+    const permalink = await slack.permalink(dest.channel, top.ts);
+    console.log(`→ Slack: ${req.user.email} sent a ${agentName} conversation (${t.turns.length} questions) to ${dest.label}`);
+    activity.record(req.user, req.tenant, 'slack-share', { kind: 'conversation', agent, channel: dest.label.slice(0, 120), questions: t.turns.length });
+    res.json({ ok: true, label: dest.label, permalink });
+  } catch (e) {
+    console.error('slack conversation error:', e.code || '', e.message);
+    res.status(e.status || 502).json({ error: e.message });
+  }
+});
+
+// ── Microsoft Teams (MOCKED: no Teams tenant connected) ─────────────────────
+// Builds the Adaptive Card a real integration would post, records it, and returns it for the UI preview.
+// Nothing is sent. See server/lib/teams.cjs.
+const portalLink = (req) => `${req.protocol}://${req.get('host')}/`;
+app.get('/api/teams/directory', requireUser, (req, res) => res.json({ mock: true, ...teams.directoryFor(req.tenant, store.users) }));
+
+app.post('/api/teams/conversation', requireUser, (req, res) => {
+  const agent = req.body?.agent === 'data' ? 'data' : 'pulse';
+  const t = transcriptFor(agent, req.body?.conversationId, req.user.id);
+  if (!t || !t.turns.length) return res.status(404).json({ error: 'This conversation has expired or has nothing to send yet. Ask a question first.' });
+  try {
+    const dest = teams.resolve(teams.directoryFor(req.tenant, store.users), req.body?.destination);
+    const agentName = agent === 'pulse' ? 'Pulse Agent' : 'Data Agent';
+    const scope = agent === 'pulse' ? (t.source && t.source !== 'all' ? `${t.source} metrics · Tableau Pulse` : 'Tableau Pulse') : 'Tableau MCP';
+    const card = teams.conversationCard({ agent: agentName, sharedBy: req.user.name, client: req.tenant.clientName, scope, note: String(req.body?.note || '').slice(0, 1000), mention: dest.mention, turns: t.turns, link: portalLink(req) });
+    const item = teams.record({ kind: 'conversation', from: req.user.email, tenant: req.tenant.id, to: dest.label, card });
+    console.log(`→ [mock Teams] ${req.user.email} → ${dest.label}: ${agentName} conversation (${t.turns.length} questions), card ${JSON.stringify(card).length} bytes`);
+    activity.record(req.user, req.tenant, 'teams-share', { kind: 'conversation', agent, channel: dest.label.slice(0, 120), questions: t.turns.length, mock: true });
+    res.json({ ok: true, mock: true, id: item.id, label: dest.label, card });
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message });
+  }
+});
+
 // ── Messages to the Apex engagement team (contact form + Premium requests) ──
 // Demo: messages are kept in memory and written to the server log for the Apex team.
 const messages = [];
@@ -615,7 +729,7 @@ app.post('/api/messages', requireUser, (req, res) => {
 app.get('/api/messages/topics', requireUser, (req, res) => res.json({ topics: TOPICS }));
 
 // ── Portal capabilities (library, subscriptions, attention, links, authoring, feeds, activity) ──
-const features = registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret: env.sessionSecret });
+const features = registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret: env.sessionSecret, slack, slackLib, teams });
 
 // ── React build (production) — BrowserRouter fallback to index.html ─────────
 const DIST = path.join(__dirname, '..', 'dist');
@@ -634,9 +748,19 @@ app.get('*', (req, res) => {
   res.type('html').send(indexHtml.replaceAll('__ORIGIN__', origin));
 });
 
-app.listen(env.port, () => {
+// Locally (`npm start` / `node server/index.cjs`), fall back to the next free port if PORT is taken.
+// Never on Heroku (the router only reaches the assigned PORT), and not under `npm run dev`, which
+// already picked a free port and told Vite's proxy about it (PORT_STRICT=1).
+const strictPort = env.production || !!process.env.DYNO || process.env.PORT_STRICT === '1';
+(strictPort ? Promise.resolve(env.port) : require('./lib/port.cjs').findFreePort(env.port)).then((port) => {
+  if (port !== env.port) console.log(`port ${env.port} is in use, using ${port}`);
+  env.port = port;
+  app.listen(env.port, onListening);
+});
+
+function onListening() {
   console.log(`\nApex Client Value Intelligence API → http://localhost:${env.port}`);
   if (!env.server || !env.clientId) console.warn('⚠ Tableau Connected App not configured — embeds will show configuration placeholders.');
   console.log('  Login: one click per demo user (no password)');
   console.log(`  JWT user attributes: every key in users.json 'attributes' (required: '${env.attributeClaim}')  ·  embed scopes: ${(env.embedScopes.length ? env.embedScopes : DEFAULT_SCOPES).join(', ')}`);
-});
+}

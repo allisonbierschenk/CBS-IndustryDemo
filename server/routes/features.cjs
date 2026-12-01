@@ -10,7 +10,7 @@
 // row-level security still apply; the portal adds its own entitlement checks on top.
 const crypto = require('crypto');
 
-module.exports = function registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret }) {
+module.exports = function registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret, slack, slackLib, teams }) {
   const cfg = store.content;
   const ent = (tenant) => store.entitlementsFor(tenant);
   const fail = (res, e, status = 502) => {
@@ -952,15 +952,58 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     }
   });
 
-  // ── Share a selection to Slack (demo: recorded, not posted) ───────────────
-  app.post('/api/actions/slack', requireUser, (req, res) => {
-    const { channel, message, worksheet, view, rows } = req.body || {};
-    if (!store.slackChannelsFor(req.tenant).includes(channel)) return res.status(400).json({ error: 'Choose a channel' });
+  // ── Share a mark selection to Slack ───────────────────────────────────────
+  // Posts for real when SLACK_BOT_TOKEN is set; otherwise demo (recorded, not posted, fixed channel list).
+  app.post('/api/actions/slack', requireUser, async (req, res) => {
+    const { message, worksheet, view, rows, columns } = req.body || {};
+    // Older clients send { channel }; the real integration sends { destination }.
+    const destination = req.body?.destination || { type: 'channel', channel: req.body?.channel };
     if (!String(message || '').trim()) return res.status(400).json({ error: 'Write a message' });
     const n = Array.isArray(rows) ? rows.length : 0;
-    console.log(`→ [demo Slack] ${req.user.email} → ${channel}: "${String(message).slice(0, 200)}" (${worksheet}, ${n} rows)`);
-    activity.record(req.user, req.tenant, 'slack-share', { channel, view: String(view || '').slice(0, 80), worksheet: String(worksheet || '').slice(0, 80), rows: n });
-    res.json({ ok: true, channel, demo: true });
+    const record = (channel, demo) =>
+      activity.record(req.user, req.tenant, 'slack-share', { channel: String(channel).slice(0, 120), view: String(view || '').slice(0, 80), worksheet: String(worksheet || '').slice(0, 80), rows: n, ...(demo ? { demo: true } : {}) });
+
+    if (!slack?.connected) {
+      const channel = destination.channel;
+      if (!store.slackChannelsFor(req.tenant).includes(channel)) return res.status(400).json({ error: 'Choose a channel' });
+      console.log(`→ [demo Slack] ${req.user.email} → ${channel}: "${String(message).slice(0, 200)}" (${worksheet}, ${n} rows)`);
+      record(channel, true);
+      return res.json({ ok: true, channel, label: channel, demo: true });
+    }
+    if (destination.type !== 'dm' && !store.slackChannelAllowed(req.tenant, destination.channel)) {
+      return res.status(403).json({ error: `${req.tenant.shortName} can post to ${store.slackDestinationsFor(req.tenant).channels.join(', ') || 'no Slack channel yet'} only. Choose that channel, or send a direct message.` });
+    }
+    try {
+      const dest = await slack.resolveDestination(destination);
+      const safeRows = (Array.isArray(rows) ? rows : []).slice(0, 200).filter((r) => r && typeof r === 'object');
+      const cols = (Array.isArray(columns) ? columns : []).map(String).slice(0, 20);
+      const msg = slackLib.selectionMessage({ sharedBy: req.user.name, client: req.tenant.clientName, view: String(view || 'a dashboard').slice(0, 120), worksheet: String(worksheet || '').slice(0, 120), note: String(message).slice(0, 1000), mention: dest.mention, columns: cols, rows: safeRows });
+      const top = await slack.post(dest.channel, msg);
+      const permalink = await slack.permalink(dest.channel, top.ts);
+      console.log(`→ Slack: ${req.user.email} shared a selection (${worksheet}, ${n} rows) to ${dest.label}`);
+      record(dest.label, false);
+      res.json({ ok: true, channel: dest.label, label: dest.label, permalink });
+    } catch (e) {
+      console.error('slack selection error:', e.code || '', e.message);
+      res.status(e.status || 502).json({ error: e.message });
+    }
+  });
+
+  // ── Share a mark selection to Microsoft Teams (MOCKED: card built and recorded, nothing sent) ──
+  app.post('/api/actions/teams', requireUser, (req, res) => {
+    const { message, worksheet, view, rows, columns } = req.body || {};
+    if (!String(message || '').trim()) return res.status(400).json({ error: 'Write a message' });
+    try {
+      const dest = teams.resolve(teams.directoryFor(req.tenant, store.users), req.body?.destination);
+      const safeRows = (Array.isArray(rows) ? rows : []).slice(0, 200).filter((r) => r && typeof r === 'object');
+      const card = teams.selectionCard({ sharedBy: req.user.name, client: req.tenant.clientName, view: String(view || 'a dashboard').slice(0, 120), worksheet: String(worksheet || '').slice(0, 120), note: String(message).slice(0, 1000), mention: dest.mention, columns: (Array.isArray(columns) ? columns : []).map(String).slice(0, 20), rows: safeRows, link: `${req.protocol}://${req.get('host')}/` });
+      const item = teams.record({ kind: 'selection', from: req.user.email, tenant: req.tenant.id, to: dest.label, card });
+      console.log(`→ [mock Teams] ${req.user.email} → ${dest.label}: selection (${worksheet}, ${safeRows.length} rows)`);
+      activity.record(req.user, req.tenant, 'teams-share', { channel: dest.label.slice(0, 120), view: String(view || '').slice(0, 80), worksheet: String(worksheet || '').slice(0, 80), rows: safeRows.length, mock: true });
+      res.json({ ok: true, mock: true, id: item.id, label: dest.label, card });
+    } catch (e) {
+      res.status(e.status || 500).json({ error: e.message });
+    }
   });
 
   // ── Signed share links (#3) ───────────────────────────────────────────────

@@ -11,6 +11,7 @@ import InfoTip from '../components/InfoTip.jsx';
 import PulseAiNote from '../components/PulseAiNote.jsx';
 import PulseMarkup, { direction } from '../components/PulseMarkup.jsx';
 import TrendChart from '../components/TrendChart.jsx';
+import SlackConversationDialog from '../components/SlackConversationDialog.jsx';
 
 const plain = (s) => String(s || '').replace(/<[^>]+>/g, '');
 
@@ -94,6 +95,7 @@ export default function Agent() {
   const [followups, setFollowups] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [slackOpen, setSlackOpen] = useState(false);
   const threadRef = useRef(null);
   const lastRef = useRef(null);
   const [params, setParams] = useSearchParams();
@@ -190,6 +192,12 @@ export default function Agent() {
           )}
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
+          {conversationId && messages.some((m) => m.role === 'assistant') && (
+            <button className="btn btn-ghost" onClick={() => setSlackOpen(true)} disabled={loading}>
+              <Icon name="send" />
+              Share to Slack / Teams
+            </button>
+          )}
           {messages.length > 0 && (
             <button className="btn btn-ghost" onClick={reset}>
               New conversation
@@ -313,6 +321,15 @@ export default function Agent() {
           </form>
         </div>
       </div>
+      {slackOpen && (
+        <SlackConversationDialog
+          agent="pulse"
+          agentName="Pulse Agent"
+          conversationId={conversationId}
+          questions={messages.filter((m) => m.role === 'user').map((m) => m.text)}
+          onClose={() => setSlackOpen(false)}
+        />
+      )}
     </div>
   );
 }

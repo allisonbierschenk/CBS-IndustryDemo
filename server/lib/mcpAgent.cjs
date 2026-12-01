@@ -6,6 +6,7 @@
 //  • Scope: only a read-only allowlist of MCP tools is offered to the model, and data tools are only
 //    allowed against the data sources this customer is entitled to (checked here, server-side).
 //  • Pattern adapted from Tab-SE/embedding_playbook (src/app/api/chat/agent/mcp.ts).
+const { isTableauSignInImage } = require('./signInImage.cjs');
 const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 
@@ -92,8 +93,8 @@ you MUST call the propose_action tool before your final answer, with the single 
 Never just ask "would you like me to…" in text — the tool puts a button in front of the user instead.
 Don't propose actions for neutral or positive answers (e.g. when the metric turns out to be stable).
 
-# Why questions
-For "why" about a metric the user follows, call ask_pulse_agent (Tableau Pulse's AI agent, over MCP) in
+# Why and trend questions
+For "why" or "how is it trending" about a metric the user follows, call ask_pulse_agent (Tableau Pulse's AI agent, over MCP) in
 addition to querying the data, and cite the drivers it finds. Use ONLY real_drivers (dimensions with more than one
 value in this user's data). Never present a single-value dimension — e.g. the user's own client name, tier, region or
 industry — as a driver or as where the change is "concentrated"; it is just the user's whole data.
@@ -112,7 +113,14 @@ range), use that instead and say which period the numbers cover. Never mix perio
    - Dimension: { "fieldCaption": "Service Line" } (no function).
    - Measure: { "fieldCaption": "Business Value Delivered", "function": "SUM" } (SUM, AVG, MEDIAN, COUNT,
      COUNTD, MIN, MAX; dates: YEAR, QUARTER, MONTH, TRUNC_MONTH, TRUNC_QUARTER, TRUNC_YEAR...).
-   - Rank with "sortDirection": "DESC", "sortPriority": 1. Never put the aggregation in the caption.
+   - Rank by putting "sortDirection": "DESC", "sortPriority": 1 ON THE FIELD being ranked, e.g.
+     { "fieldCaption": "Business Value Delivered", "function": "SUM", "sortDirection": "DESC", "sortPriority": 1 }.
+     The "query" object accepts only "fields", "filters" and "parameters" — never put sort keys or "limit" there.
+   - Don't pass "limit". Return every row (these results are small) and pick the top one yourself, so the answer
+     comes from the complete list.
+   - Never put the aggregation in the caption.
+   - DATE filters go ONLY on the data source's date field listed above, never on a measure or KPI
+     (e.g. not on "Engagement Health"). Filter measures with QUANTITATIVE_NUMERICAL, if at all.
 3. If a tool returns a validation error, read it, fix the arguments, and retry once. Do not repeat the same call.
 4. Row-level security already limits the data to this customer. Never claim to see other clients' data.
    If the data can't answer the question, say what the data source does contain.
@@ -263,15 +271,40 @@ function createMcpAgent({ mcpUrl, openaiKey, model, restSession, forgetSession, 
                 metric: { ...it.metric, definition: { ...it.metric.definition, is_running_total: Boolean(it.metric.definition?.is_running_total) }, candidates: it.metric.candidates || [] }
               }));
               if (!ctx.length) throw new Error('This user follows no Pulse metrics, so Pulse has nothing to analyze.');
+              // A question that names followed metrics gets only those metrics. Verified 2026-12-01 (Crestline,
+              // "Why is my Engagement Health metric down?"): with all 7 followed metrics Pulse answered
+              // not_enough_information; with only Engagement Health it answered from 3 insights.
+              const asked = String(args.question || question).toLowerCase();
+              const named = ctx.filter((c) => c.metadata?.name && asked.includes(c.metadata.name.toLowerCase()));
+              if (named.length) ctx.splice(0, ctx.length, ...named);
               const briefRequest = {
                 language: 'LANGUAGE_EN_US',
                 locale: 'LOCALE_EN_US',
                 messages: [{ role: 'ROLE_USER', content: String(args.question || question).slice(0, 500), action_type: 'ACTION_TYPE_ANSWER', metric_group_context: ctx, metric_group_context_resolved: false }]
               };
-              const result = await client.callTool({ name: 'generate-pulse-insight-brief', arguments: { briefRequest } });
+              const fullText = (r) => (r.content || []).map((c) => (c.type === 'text' ? c.text : '')).join('');
+              let result = await client.callTool({ name: 'generate-pulse-insight-brief', arguments: { briefRequest } });
               // Parse Pulse's FULL response: resultText() truncates at 15k chars, which cut the JSON mid-string (verified:
               // "Bad control character … at position 15000"), so the cleanup below never ran and raw text went to the model.
-              const text = (result.content || []).map((c) => (c.type === 'text' ? c.text : '')).join('');
+              let text = fullText(result);
+              // Pulse only finds drivers when a metric changed significantly. For a stable metric, "why"/"what's driving"
+              // returns not_enough_information while a trend question answers (verified 2026-12-01, Crestline Engagement
+              // Health: 0/2 vs 2/2). So when a question about named metrics gets nothing, ask Pulse for their trend once.
+              let fellBack = false;
+              try {
+                if (named.length && JSON.parse(text).not_enough_information) {
+                  const trendQ = `What are the ${named.map((c) => c.metadata.name).join(' and ')} trends?`;
+                  const retry = await client.callTool({ name: 'generate-pulse-insight-brief', arguments: { briefRequest: { ...briefRequest, messages: [{ ...briefRequest.messages[0], content: trendQ }] } } });
+                  const retryText = fullText(retry);
+                  if (!retry.isError && JSON.parse(retryText).not_enough_information === false) {
+                    result = retry;
+                    text = retryText;
+                    fellBack = trendQ;
+                  }
+                }
+              } catch {
+                /* not JSON: handled below */
+              }
               let out = text;
               try {
                 const j = JSON.parse(text);
@@ -301,13 +334,16 @@ function createMcpAgent({ mcpUrl, openaiKey, model, restSession, forgetSession, 
                   real_drivers: breakdowns.filter((b) => b.members_in_your_data > 1),
                   not_drivers_single_value: single.length ? `${single.join(', ')}: only one value in this user's data, so it equals the whole change. Do not list these as drivers or "concentrated in".` : null,
                   follow_up_questions: (j.follow_up_questions || []).map((q) => q?.content ?? q),
-                  not_enough_information: j.not_enough_information
+                  not_enough_information: j.not_enough_information,
+                  ...(fellBack
+                    ? { note: `Pulse found no drivers for the original question (no significant change to explain), so this is Pulse's answer to "${fellBack}". Say that plainly: the metric has not changed significantly, then give the trend. Do not say it is down unless this answer says so.` }
+                    : {})
                 });
               } catch (e) {
                 console.warn('[mcp] could not post-process Pulse brief; passing raw text:', e.message, '| starts:', text.slice(0, 120));
               }
               output = out.slice(0, MAX_TOOL_RESULT_CHARS);
-              steps.push({ tool: 'generate-pulse-insight-brief', group: 'agents', args: { question: briefRequest.messages[0].content, metrics: ctx.map((c) => c.metadata?.name) }, ok: !result.isError, ms: Date.now() - started, ...(result.isError ? { error: text.slice(0, 300) } : {}) });
+              steps.push({ tool: 'generate-pulse-insight-brief', group: 'agents', args: { question: fellBack || briefRequest.messages[0].content, metrics: ctx.map((c) => c.metadata?.name), ...(fellBack ? { fallbackFrom: briefRequest.messages[0].content } : {}) }, ok: !result.isError, ms: Date.now() - started, ...(result.isError ? { error: text.slice(0, 300) } : {}) });
               messages.push({ role: 'tool', tool_call_id: call.id, content: output });
               continue;
             }
@@ -319,14 +355,33 @@ function createMcpAgent({ mcpUrl, openaiKey, model, restSession, forgetSession, 
               throw new Error(`View ${args.viewId} is not one of this customer's dashboards. Use one of: ${[...allowedViews.keys()].join(', ')}`);
             }
             if (name === 'get-view-image') args = { ...args, format: 'PNG', width: Math.min(Number(args.width) || 1000, 1200) };
+            // "limit" without a sort returns arbitrary rows: verified 2026-12-01, "Which service line delivered the most
+            // business value?" ran with limit 1 and no sort, got People & Org ($3.2M) and missed Technology ($9.7M).
+            // The portal's queries are small, so always fetch every row and let the model rank the full list.
+            if (name === 'query-datasource' && 'limit' in args) {
+              const { limit, ...rest } = args;
+              args = rest;
+            }
             let result = await client.callTool({ name, arguments: args });
             // search-content runs as the user (so it only finds what they can open); also drop anything that isn't
             // one of this customer's dashboards or data sources, so the agent never surfaces other Apex content.
             if (name === 'search-content' && !result.isError) result = scopeSearch(result, allowedViews, allowedLuids);
-            const image = !result.isError && name === 'get-view-image' ? resultImage(result) : null;
-            if (image) images.push({ view: allowedViews.get(args.viewId)?.title || 'Dashboard', src: image });
-            output = image ? `Image of "${allowedViews.get(args.viewId)?.title}" retrieved and shown to the user under your answer.` : resultText(result);
-            steps.push({ tool: name, group: groupOf(name), args, ok: !result.isError, ms: Date.now() - started, ...(result.isError ? { error: output.slice(0, 300) } : {}), ...(image ? { image: true } : {}) });
+            let image = !result.isError && name === 'get-view-image' ? resultImage(result) : null;
+            const view = allowedViews.get(args.viewId);
+            // Tableau sometimes renders its "Sign in to Tableau Cloud" page instead of the view (HTTP 200, a real PNG —
+            // see signInImage.cjs). Never show that as the dashboard: offer to open the live dashboard instead.
+            const signIn = image && isTableauSignInImage(Buffer.from(image.slice(image.indexOf(',') + 1), 'base64'));
+            if (signIn) {
+              image = null;
+              images.push({ view: view?.title || 'Dashboard', key: view?.key || null, unavailable: true });
+              output = `Tableau could not render an image of "${view?.title}" (it returned its sign-in page instead of the dashboard). The portal is showing the user a button to open the live dashboard. Tell them that in one sentence; do not describe the dashboard's contents or claim to have seen it.`;
+              console.warn(`[mcp] get-view-image for "${view?.title}" (${args.viewId}) returned Tableau's sign-in page; not shown`);
+            } else if (image) {
+              images.push({ view: view?.title || 'Dashboard', key: view?.key || null, src: image });
+              output = `Image of "${view?.title}" retrieved and shown to the user under your answer.`;
+            } else output = resultText(result);
+            const failed = result.isError || signIn;
+            steps.push({ tool: name, group: groupOf(name), args, ok: !failed, ms: Date.now() - started, ...(failed ? { error: signIn ? 'Tableau returned its sign-in page instead of the dashboard image' : output.slice(0, 300) } : {}), ...(image ? { image: true } : {}) });
           } catch (e) {
             output = `Error: ${e.message}`;
             steps.push({ tool: name, group: name === 'propose_action' ? 'workflows' : groupOf(name), args, ok: false, ms: Date.now() - started, error: e.message.slice(0, 300) });

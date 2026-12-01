@@ -1,0 +1,73 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { toMrkdwn, chunk, conversationMessages, selectionMessage, createSlackClient } = require('../server/lib/slack.cjs');
+
+test('Pulse markup becomes Slack mrkdwn', () => {
+  const md = toMrkdwn('## Summary\n- <span data-type="metric">Value Realization</span> is <span data-type="number">8%</span> [[1]](x)\n**Bold** & <b>more</b>');
+  assert.strictEqual(md, '*Summary*\n•  *Value Realization* is *8%* \n*Bold* &amp; more'.replace(' \n', '\n'));
+});
+
+test('user text cannot ping @channel or inject links', () => {
+  const md = toMrkdwn('hey <!channel> <@U123> <https://evil|click>');
+  assert.ok(!/<!channel>|<@U123>|<https/.test(md), md);
+});
+
+test('markdown links become Slack links', () => {
+  assert.strictEqual(toMrkdwn('see [the dashboard](https://example.com/a?b=1)'), 'see <https://example.com/a?b=1|the dashboard>');
+});
+
+test('chunk keeps every piece under the limit and loses nothing', () => {
+  const text = Array.from({ length: 400 }, (_, i) => `line ${i} ${'x'.repeat(30)}`).join('\n');
+  const parts = chunk(text, 2900);
+  assert.ok(parts.length > 1);
+  assert.ok(parts.every((p) => p.length <= 2900));
+  assert.strictEqual(parts.join('\n'), text);
+});
+
+test('conversation: parent lists questions, one threaded reply per answer, mention first', () => {
+  const { parent, replies } = conversationMessages({ agent: 'Pulse Agent', sharedBy: 'Dana', client: 'Northstar', scope: 'Tableau Pulse', note: 'FYI', mention: '<@U1>', turns: [{ question: 'Q one?', answer: 'A1' }, { question: 'Q two?', answer: '' }] });
+  assert.ok(parent.text.startsWith('<@U1> '));
+  assert.ok(parent.blocks[0].text.text.startsWith('<@U1> '));
+  assert.ok(JSON.stringify(parent.blocks).includes('1. Q one?'));
+  assert.strictEqual(replies.length, 2);
+  assert.ok(JSON.stringify(replies[1]).includes('No answer was returned'));
+  for (const m of [parent, ...replies]) assert.ok(m.blocks.length <= 50 && m.blocks.every((b) => (b.text?.text || b.elements[0].text).length <= 3000));
+});
+
+test('very long answers stay within Slack block limits', () => {
+  const answer = Array.from({ length: 3000 }, (_, i) => `- point ${i} ${'y'.repeat(40)}`).join('\n');
+  const { replies } = conversationMessages({ agent: 'Data Agent', sharedBy: 'D', client: 'C', turns: [{ question: 'q', answer }] });
+  assert.ok(replies.length > 1);
+  for (const r of replies) assert.ok(r.blocks.length <= 50 && r.blocks.every((b) => b.text.text.length <= 3000));
+});
+
+test('selection message renders a table and counts hidden rows', () => {
+  const rows = Array.from({ length: 30 }, (_, i) => ({ Engagement: `E${i}`, Value: i }));
+  const m = selectionMessage({ sharedBy: 'D', client: 'C', view: 'V', worksheet: 'W', note: 'look', columns: ['Engagement', 'Value'], rows });
+  const all = JSON.stringify(m.blocks);
+  assert.ok(all.includes('Engagement') && all.includes('E24') && !all.includes('E25'));
+  assert.ok(all.includes('+5 more rows'));
+});
+
+test('destination: DM opens a conversation; channel resolves by name and adds the mention', async () => {
+  const calls = [];
+  const fake = async (url, opts) => {
+    const method = url.replace('https://slack.com/api/', '').split('?')[0];
+    calls.push(method);
+    const body = {
+      'users.lookupByEmail': { ok: true, user: { id: 'U9', name: 'pat', profile: { real_name: 'Pat Lee' }, is_bot: false } },
+      'conversations.open': { ok: true, channel: { id: 'D1' } },
+      'conversations.list': { ok: true, channels: [{ id: 'C1', name: 'general', is_private: false }], response_metadata: { next_cursor: '' } }
+    }[method] || { ok: false, error: 'unknown_method' };
+    return { status: 200, headers: new Map(), json: async () => body };
+  };
+  const slack = createSlackClient({ token: 'xoxb-test', fetchImpl: fake });
+  assert.deepStrictEqual(await slack.resolveDestination({ type: 'dm', person: 'pat@x.com' }), { channel: 'D1', label: 'a direct message to Pat Lee', mention: '' });
+  assert.deepStrictEqual(await slack.resolveDestination({ type: 'channel', channel: '#General', mention: 'pat@x.com' }), { channel: 'C1', label: '#general (mentioning Pat Lee)', mention: '<@U9>' });
+  await assert.rejects(slack.resolveDestination({ type: 'channel', channel: '#nope' }), /doesn’t exist/);
+  await assert.rejects(slack.resolveDestination({ type: 'dm', person: 'not-an-email' }), /No one in the Slack workspace/);
+});
+
+test('no token = not connected', () => {
+  assert.strictEqual(createSlackClient({ token: '' }).connected, false);
+});

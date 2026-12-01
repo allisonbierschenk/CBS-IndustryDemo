@@ -1308,6 +1308,7 @@ button.pcard.is-picked { border: 2px solid var(--ink); box-shadow: 0 0 0 4px var
 .mcp-image { margin: 10px 0 0; }
 .mcp-image img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
 .mcp-image figcaption { font-size: 11.5px; margin-top: 4px; }
+.mcp-image-unavailable { margin-top: 10px; padding: 12px; border: 1px dashed var(--line); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; font-size: 13px; color: var(--ink-2); }
 .mcp-action { display: grid; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--sage-2); border: 1px solid var(--line); }
 .mcp-action-why { font-size: 12.5px; color: var(--ink-2); }
 .mcp-action .btn { justify-self: start; white-space: normal; text-align: left; }
@@ -1315,3 +1316,40 @@ button.pcard.is-picked { border: 2px solid var(--ink); box-shadow: 0 0 0 4px var
 
 /* Pulse Agent KPI chip: percentage-point change for rate metrics */
 .kpi-chip .kc-points { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+/* Send to Slack: destination picker + conversation preview */
+.slack-dest .slack-seg { margin-bottom: 10px; }
+.slack-dest-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .slack-dest-row { grid-template-columns: 1fr; } }
+.slack-dest-hint { font-size: 12px; margin-top: 6px; }
+.slack-quote { border-left: 3px solid var(--line); padding-left: 8px; white-space: pre-wrap; }
+.slack-questions { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.mcp-head-actions { display: flex; gap: 12px; align-items: center; }
+/* Slack destination picker (searchable list from /api/slack/directory) */
+.slack-picker { position: relative; min-width: 0; }
+.slack-picker-box { position: relative; }
+.slack-picker-box .input { padding-right: 34px; }
+.slack-picker-clear { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 12px; padding: 4px; }
+.slack-picker-list { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; max-height: 260px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); }
+.slack-picker-list li[role="option"] { display: grid; gap: 1px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.slack-picker-list li.is-active { background: var(--sage-2); }
+.slack-picker-label { font-size: 13px; font-weight: 700; color: var(--ink); display: flex; gap: 8px; align-items: center; }
+.slack-picker-detail { font-size: 11.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slack-picker-tag { font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: var(--lime); color: var(--ink); }
+.slack-picker-note { padding: 8px 10px; font-size: 12px; color: var(--faint); }
+
+/* Slack | Teams switch, and the (mocked) Teams Adaptive Card preview */
+.app-seg { margin-bottom: 12px; }
+.app-seg-tag { font-size: 10px; font-weight: 800; padding: 1px 6px; margin-left: 4px; border-radius: 999px; background: var(--sage-2); color: var(--muted); }
+.slack-preview.is-teams .slack-avatar { background: #5b5fc7; color: #fff; }
+.slack-preview.is-teams .slack-card { border-left-color: #5b5fc7; }
+.teams-card { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-top: 4px solid #5b5fc7; border-radius: 10px; background: var(--surface); display: grid; gap: 8px; font-size: 13px; max-height: 340px; overflow-y: auto; }
+.teams-tb { color: var(--ink-2); line-height: 1.45; }
+.teams-tb.is-subtle { color: var(--faint); }
+.teams-tb.is-small { font-size: 11.5px; }
+.teams-container { display: grid; gap: 4px; }
+.teams-container.is-emphasis { background: var(--page); padding: 8px 10px; border-radius: 8px; }
+.teams-container.has-sep { border-top: 1px solid var(--line); padding-top: 8px; }
+.teams-bullet { padding-left: 10px; }
+.teams-at { color: #5b5fc7; font-weight: 700; }
+.teams-action { justify-self: start; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; font-weight: 700; font-size: 12.5px; color: #5b5fc7; }

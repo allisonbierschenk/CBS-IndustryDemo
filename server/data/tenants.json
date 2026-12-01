@@ -46,6 +46,11 @@
         "name": "Jamie Rivera",
         "title": "Account Manager",
         "email": "jamie.rivera@apexconsulting.com"
+      },
+      "slack": {
+        "channels": [
+          "northstart-enterprises"
+        ]
       }
     },
     {
@@ -98,6 +103,11 @@
         "name": "Taylor Brooks",
         "title": "Account Manager",
         "email": "taylor.brooks@apexconsulting.com"
+      },
+      "slack": {
+        "channels": [
+          "crestline"
+        ]
       }
     },
     {
@@ -144,6 +154,11 @@
         "name": "Casey Nguyen",
         "title": "Account Manager",
         "email": "casey.nguyen@apexconsulting.com"
+      },
+      "slack": {
+        "channels": [
+          "meridian-solutions"
+        ]
       }
     },
     {
@@ -203,6 +218,11 @@
         "name": "Riley Thompson",
         "title": "Account Manager",
         "email": "riley.thompson@apexconsulting.com"
+      },
+      "slack": {
+        "channels": [
+          "vantage-group"
+        ]
       }
     },
     {
@@ -249,6 +269,11 @@
         "name": "Avery Collins",
         "title": "Account Manager",
         "email": "avery.collins@apexconsulting.com"
+      },
+      "slack": {
+        "channels": [
+          "helix-industries"
+        ]
       }
     },
     {

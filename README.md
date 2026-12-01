@@ -11,7 +11,7 @@ npm install
 cp .env.example .env          # fill in Tableau + secrets (see below)
 npm run generate-data         # optional: reference CSVs in data/
 npm run check                 # pre-demo readiness check
-npm run dev                   # API :3000 + React :5173 → open http://localhost:5173
+npm run dev                   # API :3000 + React :5173 (next free port if taken) → open the URL Vite prints
 ```
 
 **Production / Heroku:**

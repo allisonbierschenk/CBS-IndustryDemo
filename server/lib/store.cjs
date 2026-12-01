@@ -70,14 +70,34 @@ function engagementsFor(user, tenant) {
   );
 }
 
-/** Demo Slack destinations for a tenant (Slack isn't connected; these are display names only). */
+/** Demo Slack destinations for a tenant when Slack isn't connected (display names only, nothing is posted). */
 function slackChannelsFor(tenant) {
   const slug = String(tenant.shortName || tenant.clientName).toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return [`#${slug}-apex-engagement`, `#${slug}-leadership`, `#${slug}-operations`, '@ Your Apex engagement lead'];
+}
+
+/**
+ * Slack destinations for a tenant when Slack is connected: tenants.json 'slack' overrides config/tableau-content.json
+ * 'slack'. channels = the ONLY channels this customer may post to (each customer has its own channel); enforced on the
+ * server by slackChannelAllowed. people = optional suggested DM recipients, listed first (anyone in the workspace can
+ * be messaged directly).
+ */
+function slackDestinationsFor(tenant) {
+  const own = tenant.slack || {};
+  const base = content.slack || {};
+  const channels = (own.channels || base.channels || []).map((c) => `#${String(c).replace(/^#/, '')}`);
+  const people = (own.people || base.people || []).filter((p) => p && p.email);
+  return { channels, people };
+}
+
+/** May this tenant post to that channel? Case-insensitive, with or without the leading #. */
+function slackChannelAllowed(tenant, channel) {
+  const want = String(channel || '').trim().replace(/^#/, '').toLowerCase();
+  return Boolean(want) && slackDestinationsFor(tenant).channels.some((c) => c.replace(/^#/, '').toLowerCase() === want);
 }
 
 function publicUser(user) {
   return { id: user.id, name: user.name, title: user.title, email: user.email, persona: user.persona, roles: user.roles || [], attributes: user.attributes };
 }
 
-module.exports = { users, tenants, content, findUserById, tenantFor, entitlementsFor, canAccessView, publicUser, scopeFor, engagementsFor, slackChannelsFor };
+module.exports = { users, tenants, content, findUserById, tenantFor, entitlementsFor, canAccessView, publicUser, scopeFor, engagementsFor, slackChannelsFor, slackDestinationsFor, slackChannelAllowed };
