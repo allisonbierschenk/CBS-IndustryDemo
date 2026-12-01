@@ -151,7 +151,22 @@ function createSlackClient({ token, fetchImpl = fetch } = {}) {
     }
     const ch = await resolveChannel(dest?.channel);
     const user = dest?.mention ? await resolveUser(dest.mention) : null;
-    return { channel: ch.id, label: `#${ch.name}${user ? ` (mentioning ${user.name})` : ''}`, mention: user ? `<@${user.id}>` : '', groupDm: false };
+    return { channel: ch.id, channelName: ch.name, label: `#${ch.name}${user ? ` (mentioning ${user.name})` : ''}`, mention: user ? `<@${user.id}>` : '', mentioned: user, groupDm: false };
+  }
+
+  /**
+   * After a channel post that @mentions someone: open a group chat between the sharer and that person (plus this
+   * app, which Slack requires in any chat it posts to) and drop a short note there linking to the channel post,
+   * so they can pick it up together in Slack. Needs mpim:write and a sharer who is in Slack; otherwise null.
+   * The note is posted under the sharer's name when chat:write.customize is granted.
+   */
+  async function openMentionChat({ from, mentioned, channelName, permalink, what, note }) {
+    if (!from || !mentioned || from.id === mentioned.id || mentioned.isBot || !(await scopes()).has('mpim:write')) return null;
+    const im = await call('conversations.open', { users: `${from.id},${mentioned.id}` });
+    const link = permalink ? `<${permalink}|${what} in #${channelName}>` : `${what} in #${channelName}`;
+    const text = `<@${mentioned.id}>, I tagged you on ${link}.${note?.trim() ? `\n>${esc(note.trim()).replace(/\n/g, '\n>')}` : ''}\nLet's talk it through here.`;
+    await post(im.channel.id, { text, blocks: [section(text)] }, { as: from });
+    return { channel: im.channel.id, name: mentioned.name };
   }
 
   /** as: { name, avatar } posts under that person's name and picture (needs chat:write.customize; else ignored). */
@@ -164,7 +179,7 @@ function createSlackClient({ token, fetchImpl = fetch } = {}) {
       .then((j) => j.permalink)
       .catch(() => null);
 
-  return { connected, call, scopes, sharer, channels, people, resolveChannel, resolveUser, resolveDestination, post, permalink };
+  return { connected, call, scopes, sharer, channels, people, resolveChannel, resolveUser, resolveDestination, openMentionChat, post, permalink };
 }
 
 // ── Formatting ───────────────────────────────────────────────────────────────

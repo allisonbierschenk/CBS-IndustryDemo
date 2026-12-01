@@ -238,9 +238,10 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const top = await slack.post(dest.channel, parent, { as });
       for (const r of replies) await slack.post(dest.channel, { ...r, thread_ts: top.ts }, { as });
       const permalink = await slack.permalink(dest.channel, top.ts);
+      const chat = await slack.openMentionChat({ from, mentioned: dest.mentioned, channelName: dest.channelName, permalink, what: 'our Needs attention summary', note }).catch((e) => (console.warn('slack mention chat:', e.code || '', e.message), null));
       console.log(`→ Slack: ${req.user.email} shared Needs attention (${base.metrics.length} off track) to ${dest.label}`);
       activity.record(req.user, req.tenant, 'slack-share', { kind: 'attention', channel: dest.label.slice(0, 120), metrics: base.metrics.length });
-      res.json({ ok: true, label: dest.label, permalink, sharerInSlack: Boolean(from), groupDm: dest.groupDm });
+      res.json({ ok: true, label: dest.label, permalink, sharerInSlack: Boolean(from), groupDm: dest.groupDm, mentionChat: chat ? chat.name : null });
     } catch (e) {
       console.error('attention share error:', e.code || '', e.message);
       res.status(e.status || 502).json({ error: e.message });
@@ -1019,9 +1020,10 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const msg = slackLib.selectionMessage({ sharedBy: req.user.name, sharerId: from?.id, client: req.tenant.clientName, view: String(view || 'a dashboard').slice(0, 120), worksheet: String(worksheet || '').slice(0, 120), note: String(message).slice(0, 1000), mention: dest.mention, columns: cols, rows: safeRows });
       const top = await slack.post(dest.channel, msg, { as: from || { name: req.user.name } });
       const permalink = await slack.permalink(dest.channel, top.ts);
+      const chat = await slack.openMentionChat({ from, mentioned: dest.mentioned, channelName: dest.channelName, permalink, what: `a selection from ${String(view || 'a dashboard').slice(0, 80)}`, note: String(message) }).catch((e) => (console.warn('slack mention chat:', e.code || '', e.message), null));
       console.log(`→ Slack: ${req.user.email} shared a selection (${worksheet}, ${n} rows) to ${dest.label}`);
       record(dest.label, false);
-      res.json({ ok: true, channel: dest.label, label: dest.label, permalink, sharerInSlack: Boolean(from), groupDm: dest.groupDm });
+      res.json({ ok: true, channel: dest.label, label: dest.label, permalink, sharerInSlack: Boolean(from), groupDm: dest.groupDm, mentionChat: chat ? chat.name : null });
     } catch (e) {
       console.error('slack selection error:', e.code || '', e.message);
       res.status(e.status || 502).json({ error: e.message });

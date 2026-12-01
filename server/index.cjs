@@ -675,9 +675,11 @@ app.post('/api/slack/conversation', requireUser, async (req, res) => {
     const top = await slack.post(dest.channel, parent, { as });
     for (const r of replies) await slack.post(dest.channel, { ...r, thread_ts: top.ts }, { as });
     const permalink = await slack.permalink(dest.channel, top.ts);
+    // Tagged someone? Start a group chat between the sharer and them, pointing at the post (best effort).
+    const chat = await slack.openMentionChat({ from, mentioned: dest.mentioned, channelName: dest.channelName, permalink, what: `a ${agentName} conversation`, note }).catch((e) => (console.warn('slack mention chat:', e.code || '', e.message), null));
     console.log(`→ Slack: ${req.user.email} sent a ${agentName} conversation (${t.turns.length} questions) to ${dest.label}${from ? ` as <@${from.id}>` : ' (sharer not in Slack)'}`);
     activity.record(req.user, req.tenant, 'slack-share', { kind: 'conversation', agent, channel: dest.label.slice(0, 120), questions: t.turns.length });
-    res.json({ ok: true, label: dest.label, permalink, sharerInSlack: Boolean(from), groupDm: dest.groupDm });
+    res.json({ ok: true, label: dest.label, permalink, sharerInSlack: Boolean(from), groupDm: dest.groupDm, mentionChat: chat ? chat.name : null });
   } catch (e) {
     console.error('slack conversation error:', e.code || '', e.message);
     res.status(e.status || 502).json({ error: e.message });

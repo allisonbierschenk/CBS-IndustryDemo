@@ -38,7 +38,7 @@ export default function SlackDialog({ selection, what, title, onClose }) {
         app === 'teams'
           ? await api('/api/actions/teams', { method: 'POST', body: { ...payload, destination: teamsPayload(teamsDest) } })
           : await api('/api/actions/slack', { method: 'POST', body: { ...payload, ...(slack.connected ? { destination: destinationPayload(dest) } : { channel }) } });
-      setState({ kind: 'sent', channel: r.label || r.channel, permalink: r.permalink, demo: r.demo, mock: r.mock, card: r.card });
+      setState({ kind: 'sent', channel: r.label || r.channel, permalink: r.permalink, demo: r.demo, mock: r.mock, card: r.card, mentionChat: r.mentionChat, groupDm: r.groupDm });
     } catch (err) {
       setState({ kind: 'error', message: err.message });
     }
@@ -69,6 +69,15 @@ export default function SlackDialog({ selection, what, title, onClose }) {
                     : `${selection.count} selected ${selection.count === 1 ? 'row' : 'rows'} shared.`}
               </div>
             </div>
+            {state.mentionChat && (
+              <div className="notice info">
+                <Icon name="send" />
+                <div>
+                  <b>Group chat started with {state.mentionChat}</b>
+                  It links to the post, so you can pick it up together in Slack.
+                </div>
+              </div>
+            )}
             {state.card && <AdaptiveCardPreview card={state.card} />}
             <div className="modal-actions">
               {state.permalink && (

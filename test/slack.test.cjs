@@ -63,7 +63,7 @@ test('destination: DM opens a conversation; channel resolves by name and adds th
   };
   const slack = createSlackClient({ token: 'xoxb-test', fetchImpl: fake });
   assert.deepStrictEqual(await slack.resolveDestination({ type: 'dm', person: 'pat@x.com' }), { channel: 'D1', label: 'a direct message to Pat Lee', mention: '', groupDm: false });
-  assert.deepStrictEqual(await slack.resolveDestination({ type: 'channel', channel: '#General', mention: 'pat@x.com' }), { channel: 'C1', label: '#general (mentioning Pat Lee)', mention: '<@U9>', groupDm: false });
+  assert.deepStrictEqual(await slack.resolveDestination({ type: 'channel', channel: '#General', mention: 'pat@x.com' }), { channel: 'C1', channelName: 'general', label: '#general (mentioning Pat Lee)', mention: '<@U9>', mentioned: { id: 'U9', name: 'Pat Lee', isBot: false }, groupDm: false });
   await assert.rejects(slack.resolveDestination({ type: 'channel', channel: '#nope' }), /doesn’t exist/);
   await assert.rejects(slack.resolveDestination({ type: 'dm', person: 'not-an-email' }), /No one in the Slack workspace/);
 });
@@ -118,4 +118,27 @@ test('sharer in Slack: tagged in the post, and a DM becomes a group chat only wi
   const { parent } = conversationMessages({ agent: 'Pulse Agent', sharedBy: 'Dana Whitfield', sharerId: 'UDANA', client: 'Northstar', turns: [{ question: 'q', answer: 'a' }] });
   const all = JSON.stringify(parent.blocks);
   assert.ok(all.includes('<@UDANA> (Northstar)') && all.includes('Reply in the thread to talk with <@UDANA>'));
+});
+
+test('channel post that @mentions someone starts a group chat with the sharer and them, linking to the post', async () => {
+  const calls = [];
+  const fakeFetch = async (url, opts) => {
+    const method = url.replace('https://slack.com/api/', '').split('?')[0];
+    if (method === 'auth.test') return { status: 200, headers: new Map([['x-oauth-scopes', 'chat:write,mpim:write,chat:write.customize']]), json: async () => ({ ok: true }) };
+    calls.push([method, opts?.body ? JSON.parse(opts.body) : null]);
+    const body = { 'conversations.open': { ok: true, channel: { id: 'G9' } }, 'chat.postMessage': { ok: true, ts: '2.2' } }[method];
+    return { status: 200, headers: new Map(), json: async () => body };
+  };
+  const slack = createSlackClient({ token: 'xoxb-t', fetchImpl: fakeFetch });
+  const from = { id: 'UDANA', name: 'Dana Whitfield', avatar: 'https://img/d.png' };
+  const chat = await slack.openMentionChat({ from, mentioned: { id: 'USAM', name: 'Sam Patel', isBot: false }, channelName: 'northstar-enterprises', permalink: 'https://x.slack.com/p1', what: 'a Data Agent conversation', note: 'before Thursday?' });
+  assert.deepStrictEqual(chat, { channel: 'G9', name: 'Sam Patel' });
+  assert.deepStrictEqual(calls[0], ['conversations.open', { users: 'UDANA,USAM' }]);
+  const msg = calls[1][1];
+  assert.strictEqual(msg.channel, 'G9');
+  assert.strictEqual(msg.username, 'Dana Whitfield');
+  assert.ok(msg.text.includes('<@USAM>') && msg.text.includes('<https://x.slack.com/p1|a Data Agent conversation in #northstar-enterprises>') && msg.text.includes('>before Thursday?'));
+  // No chat when tagging yourself, or without a sharer in Slack.
+  assert.strictEqual(await slack.openMentionChat({ from, mentioned: { id: 'UDANA', name: 'Dana' }, channelName: 'x' }), null);
+  assert.strictEqual(await slack.openMentionChat({ from: null, mentioned: { id: 'USAM', name: 'Sam' }, channelName: 'x' }), null);
 });
