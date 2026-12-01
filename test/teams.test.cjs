@@ -38,3 +38,10 @@ test('selection card renders a header row plus at most 25 data rows', () => {
   assert.strictEqual(table.rows.length, 26);
   assert.ok(JSON.stringify(card).includes('+5 more rows'));
 });
+
+test('Needs attention card has a fact set per off-track metric and the Pulse summary', () => {
+  const card = teams.attentionCard({ sharedBy: 'D', client: 'C', summary: '## S\n- x', metrics: [{ name: 'EH', issue: 'down', expectation: 'flat', drivers: ['A'] }], onTrack: [{ name: 'H', note: 'ok' }] });
+  const facts = card.body.find((b) => b.type === 'Container' && b.items.some((i) => i.type === 'FactSet')).items.find((i) => i.type === 'FactSet').facts;
+  assert.deepStrictEqual(facts.map((f) => f.title), ['Issue', 'Expected', 'Driven by']);
+  assert.ok(JSON.stringify(card).includes('**S**'));
+});

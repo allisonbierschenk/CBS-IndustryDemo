@@ -562,10 +562,11 @@ app.get('/api/mcp/context', requireUser, async (req, res) => {
       maxQuestions: MCP_MAX_QUESTIONS,
       toolGroups: TOOL_GROUPS,
       datasources: datasources.map(({ name, label, view }) => ({ name, label, key: view })),
-      // One per MCP group: data, a dashboard image, Pulse's agent, and signal → action.
+      // One per MCP group: data, Pulse's agent, and signal → action. No "show me my dashboard": Tableau renders
+      // its sign-in page instead of the Value Intelligence dashboard image (verified 2026-12-01, see signInImage.cjs).
+      // Add it back once get-view-image returns the real dashboard.
       suggested: [
         'Which service line delivered the most business value?',
-        'Show me my Value Intelligence dashboard',
         // Must hold for every client. Crestline's Engagement Health isn't down, and Pulse answers "why…down" and
         // "what's driving…" with not_enough_information for a stable metric; a trend question answers for every client
         // (verified 2026-12-01).

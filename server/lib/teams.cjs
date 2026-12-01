@@ -100,6 +100,27 @@ function selectionCard({ sharedBy, client, view, worksheet, note, mention, colum
   return card(body, { mention, link });
 }
 
+/** The Home page "Needs attention" summary: off-track metrics as fact sets, the on-track list, then Pulse's summary. */
+function attentionCard({ sharedBy, client, note, mention, summary, metrics = [], onTrack = [], link }) {
+  const body = [header({ mention, sharedBy, client, what: '**Needs attention** from their metrics' })];
+  if (note?.trim()) body.push({ type: 'Container', style: 'emphasis', items: [text(note.trim(), { isSubtle: true })] });
+  for (const m of metrics.slice(0, 8)) {
+    body.push({
+      type: 'Container',
+      separator: true,
+      items: [
+        text(`**${m.name}**${m.source ? ` · ${m.source}` : ''} — Off track`, { color: 'Attention' }),
+        { type: 'FactSet', facts: [m.issue && { title: 'Issue', value: toCardMarkdown(m.issue) }, m.expectation && { title: 'Expected', value: toCardMarkdown(m.expectation) }, m.drivers?.length && { title: 'Driven by', value: m.drivers.join(' · ') }].filter(Boolean) }
+      ]
+    });
+  }
+  if (onTrack.length) body.push(text(`**On track:** ${onTrack.map((o) => `${o.name}${o.note ? ` (${o.note})` : ''}`).join(' · ')}`, { color: 'Good', separator: true }));
+  const md = toCardMarkdown(summary);
+  if (md) body.push({ type: 'Container', separator: true, spacing: 'Medium', items: [text('**Full summary from Tableau Pulse**'), text(md)] });
+  body.push(text('From the Apex Client Value Intelligence portal', { size: 'Small', isSubtle: true }));
+  return card(body, { mention, link });
+}
+
 function record(entry) {
   const item = { id: `teams-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), ...entry };
   sent.push(item);
@@ -107,4 +128,4 @@ function record(entry) {
   return item;
 }
 
-module.exports = { directoryFor, resolve, conversationCard, selectionCard, toCardMarkdown, record, sent };
+module.exports = { directoryFor, resolve, conversationCard, selectionCard, attentionCard, toCardMarkdown, record, sent };

@@ -226,6 +226,28 @@ function conversationMessages({ agent, sharedBy, client, scope, note, mention, t
   return { parent, replies };
 }
 
+/**
+ * The Home page "Needs attention" summary: one post with the note, the off-track metrics (issue / expected /
+ * drivers) and the on-track list; Pulse's full summary goes in the thread.
+ */
+function attentionMessages({ sharedBy, client, note, mention, summary, metrics = [], onTrack = [], generatedAt, link }) {
+  const when = generatedAt ? new Date(generatedAt).toUTCString().replace(/:\d\d GMT$/, ' UTC') : '';
+  const blocks = [section(`${mention ? `${mention} ` : ''}*${esc(sharedBy)}* (${esc(client)}) shared *Needs attention* from their metrics`)];
+  if (note?.trim()) blocks.push(section(`>${esc(note.trim()).replace(/\n/g, '\n>')}`));
+  for (const m of metrics.slice(0, 8)) {
+    const lines = [`:small_red_triangle_down: *${esc(m.name)}*${m.source ? `  _${esc(m.source)}_` : ''}`, m.issue && `*Issue:* ${toMrkdwn(m.issue)}`, m.expectation && `*Expected:* ${toMrkdwn(m.expectation)}`, m.drivers?.length && `*Driven by:* ${esc(m.drivers.join(' · '))}`].filter(Boolean);
+    blocks.push(section(chunk(lines.join('\n'))[0]));
+  }
+  if (onTrack.length) blocks.push(section(chunk(`:white_check_mark: *On track:* ${esc(onTrack.map((o) => `${o.name}${o.note ? ` (${o.note})` : ''}`).join(' · '))}`)[0]));
+  blocks.push(context(`Tableau Pulse${when ? ` · ${when}` : ''} · Full summary in the thread${link ? ` · <${link}|Open the portal>` : ''}`));
+  const parent = { text: `${mention ? `${mention} ` : ''}${sharedBy} shared Needs attention: ${metrics.map((m) => m.name).join(', ') || 'summary'}`, blocks: blocks.slice(0, 48) };
+  const body = toMrkdwn(summary);
+  const parts = body ? chunk(body).map(section) : [];
+  const replies = [];
+  for (let j = 0; j < parts.length; j += 45) replies.push({ text: 'Needs attention: full summary', blocks: [...(j === 0 ? [section('*Full summary from Tableau Pulse*')] : []), ...parts.slice(j, j + 45)] });
+  return { parent, replies };
+}
+
 /** Message for a chart mark selection: the note plus the selected rows as a fixed-width table. */
 function selectionMessage({ sharedBy, client, view, worksheet, note, mention, columns, rows }) {
   const MAX_ROWS = 25;
@@ -245,4 +267,4 @@ function selectionMessage({ sharedBy, client, view, worksheet, note, mention, co
   return { text: `${mention ? `${mention} ` : ''}${sharedBy} shared a selection from ${view}`, blocks };
 }
 
-module.exports = { createSlackClient, SlackError, toMrkdwn, chunk, conversationMessages, selectionMessage, esc };
+module.exports = { createSlackClient, SlackError, toMrkdwn, chunk, conversationMessages, selectionMessage, attentionMessages, esc };

@@ -138,7 +138,7 @@ const FEATURES = [
   F('mcpAgent', 'ai', 'Data Agent (Tableau MCP)', (p) => ({
     title: 'Data, agents and workflows over MCP',
     where: 'Chat bubble, bottom-right of every page',
-    do: 'Open the chat bubble and use the suggested questions in order: (1) “Which service line delivered the most business value?” — data over MCP. (2) “Show me my Value Intelligence dashboard” — the dashboard image arrives over MCP. (3) “How is my Engagement Health trending?” — the Data Agent calls Tableau Pulse’s own AI agent over MCP. (4) “Which engagement is most off track?” — it proposes a next step; click it to schedule a review with Apex. Expand the tool calls: each is tagged Data, Agent or Workflow. Then switch client and ask again: different numbers.',
+    do: 'Open the chat bubble and use the suggested questions in order: (1) “Which service line delivered the most business value?” — data over MCP. (2) “How is my Engagement Health trending?” — the Data Agent calls Tableau Pulse’s own AI agent over MCP. (3) “Which engagement is most off track?” — it proposes a next step; click it to schedule a review with Apex. Expand the tool calls: each is tagged Data, Agent or Workflow. Then click Share to send the whole conversation to the client’s Slack channel (or preview it in Teams). Switch client and ask again: different numbers.',
     say: 'Any AI agent gets governed Tableau data, Tableau’s own agents, and a path to action — all with each client’s security intact.',
     money: 'Ask-anything AI as a premium portal feature, without copying client data into an AI platform.',
     tech: ['mcp', 'vds', 'pulse', 'rls'],

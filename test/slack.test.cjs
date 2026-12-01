@@ -71,3 +71,15 @@ test('destination: DM opens a conversation; channel resolves by name and adds th
 test('no token = not connected', () => {
   assert.strictEqual(createSlackClient({ token: '' }).connected, false);
 });
+
+test('Needs attention: metrics in the parent, Pulse summary threaded, all within block limits', () => {
+  const { attentionMessages } = require('../server/lib/slack.cjs');
+  const metrics = [{ name: 'Engagement Health', source: 'Value Intelligence', issue: 'down <span data-type="number">15%</span>', expectation: 'Within range', drivers: ['Operational Transformation −31%'] }];
+  const { parent, replies } = attentionMessages({ sharedBy: 'Dana', client: 'Northstar', note: 'review', mention: '<@U1>', summary: '## Summary\n- a\n- b', metrics, onTrack: [{ name: 'Hours', note: 'flat' }], generatedAt: '2026-12-01T10:00:00Z', link: 'https://x.test/' });
+  const all = JSON.stringify(parent);
+  assert.ok(parent.text.startsWith('<@U1> '));
+  assert.ok(all.includes('Engagement Health') && all.includes('*15%*') && all.includes('Operational Transformation') && all.includes('On track'));
+  assert.ok(!all.includes('<span'));
+  assert.strictEqual(replies.length, 1);
+  assert.ok(JSON.stringify(replies[0]).includes('*Summary*'));
+});

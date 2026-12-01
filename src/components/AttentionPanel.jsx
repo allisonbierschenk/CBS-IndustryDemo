@@ -7,11 +7,13 @@ import { useContact } from '../context/ContactContext.jsx';
 import Icon from './Icon.jsx';
 import InfoTip from './InfoTip.jsx';
 import PulseMarkup from './PulseMarkup.jsx';
+import ShareAttentionDialog from './ShareAttentionDialog.jsx';
 
 export default function AttentionPanel() {
   const contact = useContact();
   const [state, setState] = useState({ loading: true });
   const [expanded, setExpanded] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   // Pulse's suggested follow-ups that mention this topic become the agenda; otherwise sensible defaults.
   const agendaFor = (name, fallback) => {
@@ -57,6 +59,12 @@ export default function AttentionPanel() {
           {state.generatedAt && (
             <button className="btn btn-ghost btn-sm" onClick={() => load(true)} disabled={state.loading}>
               {state.loading ? 'Refreshing…' : `Updated ${new Date(state.generatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
+            </button>
+          )}
+          {state.content && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setSharing(true)} title="Share this summary to Slack or Microsoft Teams">
+              <Icon name="send" />
+              Share
             </button>
           )}
           <InfoTip kind="attention" extra={{ generatedAt: state.generatedAt }} label="About Needs attention" />
@@ -129,6 +137,7 @@ export default function AttentionPanel() {
           )}
         </>
       )}
+      {sharing && <ShareAttentionDialog metrics={state.metrics || []} onTrack={state.onTrack || []} onClose={() => setSharing(false)} />}
     </section>
   );
 }

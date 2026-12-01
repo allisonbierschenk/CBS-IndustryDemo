@@ -208,6 +208,44 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     buildAttention(user, tenant).catch((e) => console.warn(`attention warm-up for ${user.email} failed: ${e.message}`));
   }
 
+  // ── Share "Needs attention" to Slack (real) or Teams (mocked) ─────────────
+  // Sends the server's cached summary for this user (what Home is showing), never text from the browser.
+  app.post('/api/attention/share', requireUser, async (req, res) => {
+    const hit = attentionCache.get(attentionKey(req.user));
+    const v = hit?.value;
+    if (!v?.content) return res.status(404).json({ error: 'There is no Needs attention summary to share yet. Wait for it to load, then try again.' });
+    const app = req.body?.app === 'teams' ? 'teams' : 'slack';
+    const destination = req.body?.destination || {};
+    const note = String(req.body?.note || '').slice(0, 1000);
+    const link = `${req.protocol}://${req.get('host')}/`;
+    const base = { sharedBy: req.user.name, client: req.tenant.clientName, note, summary: v.content, metrics: v.metrics || [], onTrack: v.onTrack || [], generatedAt: v.generatedAt, link };
+    try {
+      if (app === 'teams') {
+        const dest = teams.resolve(teams.directoryFor(req.tenant, store.users), destination);
+        const card = teams.attentionCard({ ...base, mention: dest.mention });
+        const item = teams.record({ kind: 'attention', from: req.user.email, tenant: req.tenant.id, to: dest.label, card });
+        console.log(`→ [mock Teams] ${req.user.email} → ${dest.label}: Needs attention (${base.metrics.length} off track)`);
+        activity.record(req.user, req.tenant, 'teams-share', { kind: 'attention', channel: dest.label.slice(0, 120), metrics: base.metrics.length, mock: true });
+        return res.json({ ok: true, mock: true, id: item.id, label: dest.label, card });
+      }
+      if (!slack?.connected) return res.status(503).json({ error: 'Slack isn’t connected on this server (SLACK_BOT_TOKEN).' });
+      if (destination.type !== 'dm' && !store.slackChannelAllowed(req.tenant, destination.channel)) {
+        return res.status(403).json({ error: `${req.tenant.shortName} can post to ${store.slackDestinationsFor(req.tenant).channels.join(', ') || 'no Slack channel yet'} only. Choose that channel, or send a direct message.` });
+      }
+      const dest = await slack.resolveDestination(destination);
+      const { parent, replies } = slackLib.attentionMessages({ ...base, mention: dest.mention });
+      const top = await slack.post(dest.channel, parent);
+      for (const r of replies) await slack.post(dest.channel, { ...r, thread_ts: top.ts });
+      const permalink = await slack.permalink(dest.channel, top.ts);
+      console.log(`→ Slack: ${req.user.email} shared Needs attention (${base.metrics.length} off track) to ${dest.label}`);
+      activity.record(req.user, req.tenant, 'slack-share', { kind: 'attention', channel: dest.label.slice(0, 120), metrics: base.metrics.length });
+      res.json({ ok: true, label: dest.label, permalink });
+    } catch (e) {
+      console.error('attention share error:', e.code || '', e.message);
+      res.status(e.status || 502).json({ error: e.message });
+    }
+  });
+
   app.get('/api/attention', requireUser, async (req, res) => {
     const hit = attentionCache.get(attentionKey(req.user));
     const fresh = hit && Date.now() - hit.at < attentionTtl();
