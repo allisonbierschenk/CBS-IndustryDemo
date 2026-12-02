@@ -6,6 +6,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { Brand } from '../components/TopBar.jsx';
 import Icon from '../components/Icon.jsx';
+import { SlackLogo } from '../components/SlackConnectButton.jsx';
 
 const TECH = {
   embed: { label: 'Embedding API v3', color: '#2f5fe0', note: 'Tableau dashboards inside the portal; the portal drives filters, reads selections and data, exports.' },
@@ -546,10 +547,16 @@ export default function DemoGuide() {
         <header className="topbar" style={{ gridTemplateColumns: 'auto 1fr auto' }}>
           <Brand to="/login" />
           <span />
-          <Link className="btn btn-dark btn-sm" to="/login">
-            Open the portal
-            <Icon name="arrowRight" />
-          </Link>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Link className="btn btn-ghost btn-sm" to="/guide/slack">
+              <SlackLogo size={16} />
+              Slack setup
+            </Link>
+            <Link className="btn btn-dark btn-sm" to="/login">
+              Open the portal
+              <Icon name="arrowRight" />
+            </Link>
+          </div>
         </header>
         <main className="container guide">
           <section className="guide-hero">
@@ -565,6 +572,9 @@ export default function DemoGuide() {
               </li>
               <li>
                 <b>Follow the script.</b> Every step tells you what it is, what to click and what to say.
+              </li>
+              <li>
+                <b>Showing Slack?</b> Do the <Link to="/guide/slack">Slack setup</Link> first for each person you&apos;ll demo.
               </li>
             </ol>
           </section>
