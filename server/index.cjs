@@ -643,10 +643,13 @@ const slackRedirect = (req) => {
   const host = env.production ? req.get('host') : `localhost:${env.port}`;
   return `${env.production ? req.protocol : 'http'}://${host}/api/slack/oauth/callback`;
 };
-app.get('/api/slack/connect', requireUser, (req, res) => {
+let slackTeamId = null;
+app.get('/api/slack/connect', requireUser, async (req, res) => {
   if (!slackUsers.configured) return res.status(503).send('Slack sign-in isn’t set up on this server (SLACK_CLIENT_ID / SLACK_CLIENT_SECRET).');
   const back = /^\/[A-Za-z0-9/_\-?=&%.]*$/.test(String(req.query.back || '')) ? req.query.back : '/';
-  res.redirect(slackUsers.authorizeUrl({ portalUserId: req.user.id, redirectUri: slackRedirect(req), returnTo: back }));
+  // The bot token's workspace ID (auth.test), so Slack signs the user in to the right workspace.
+  slackTeamId = slackTeamId || (await slack.call('auth.test', {}).then((j) => j.team_id).catch(() => null));
+  res.redirect(slackUsers.authorizeUrl({ portalUserId: req.user.id, redirectUri: slackRedirect(req), returnTo: back, team: slackTeamId }));
 });
 app.get('/api/slack/oauth/callback', requireUser, async (req, res) => {
   const page = (title, body, back = '/') => res.type('html').send(`<!doctype html><meta charset="utf-8"><title>${title}</title><body style="font:15px system-ui;max-width:520px;margin:12vh auto;padding:0 20px"><h2>${title}</h2><p>${body}</p><p><a href="${back}">Back to the portal</a></p>`);
