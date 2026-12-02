@@ -81,8 +81,9 @@ function createSlackUsers({ clientId, clientSecret, sessionSecret, herokuApiKey,
 
   // team: the workspace the app lives in. This workspace is inside an Enterprise Grid org; without it, signing in
   // during the flow went to the org's sign-in and ended on "Sign in to your workspace" instead of the Allow screen.
-  function authorizeUrl({ portalUserId, redirectUri, returnTo = '/', team }) {
-    const state = sign({ uid: portalUserId, back: returnTo, exp: Date.now() + 10 * 60 * 1000 });
+  // popup: the flow runs in a popup window the portal opened; the callback closes it instead of redirecting.
+  function authorizeUrl({ portalUserId, redirectUri, returnTo = '/', team, popup = false }) {
+    const state = sign({ uid: portalUserId, back: returnTo, pop: popup ? 1 : 0, exp: Date.now() + 10 * 60 * 1000 });
     return `https://slack.com/oauth/v2/authorize?${new URLSearchParams({ client_id: clientId, user_scope: USER_SCOPES.join(','), redirect_uri: redirectUri, state, ...(team ? { team } : {}) })}`;
   }
 
@@ -120,7 +121,7 @@ function createSlackUsers({ clientId, clientSecret, sessionSecret, herokuApiKey,
     }
     tokens[st.uid] = { token: userToken, slackUserId: j.authed_user.id, slackName: signedInAs, at: new Date().toISOString() };
     await persist();
-    return { portalUserId: st.uid, returnTo: st.back, slackName: signedInAs };
+    return { portalUserId: st.uid, returnTo: st.back, popup: Boolean(st.pop), slackName: signedInAs };
   }
 
   const tokenFor = (portalUserId) => tokens[portalUserId]?.token || null;

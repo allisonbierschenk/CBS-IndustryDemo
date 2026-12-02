@@ -649,7 +649,7 @@ app.get('/api/slack/connect', requireUser, async (req, res) => {
   const back = /^\/[A-Za-z0-9/_\-?=&%.]*$/.test(String(req.query.back || '')) ? req.query.back : '/';
   // The bot token's workspace ID (auth.test), so Slack signs the user in to the right workspace.
   slackTeamId = slackTeamId || (await slack.call('auth.test', {}).then((j) => j.team_id).catch(() => null));
-  res.redirect(slackUsers.authorizeUrl({ portalUserId: req.user.id, redirectUri: slackRedirect(req), returnTo: back, team: slackTeamId }));
+  res.redirect(slackUsers.authorizeUrl({ portalUserId: req.user.id, redirectUri: slackRedirect(req), returnTo: back, team: slackTeamId, popup: req.query.popup === '1' }));
 });
 app.get('/api/slack/oauth/callback', requireUser, async (req, res) => {
   const page = (title, body, back = '/') => res.type('html').send(`<!doctype html><meta charset="utf-8"><title>${title}</title><body style="font:15px system-ui;max-width:520px;margin:12vh auto;padding:0 20px"><h2>${title}</h2><p>${body}</p><p><a href="${back}">Back to the portal</a></p>`);
@@ -670,6 +670,8 @@ app.get('/api/slack/oauth/callback', requireUser, async (req, res) => {
     if (r.portalUserId !== req.user.id) return page('Wrong portal user', 'This sign-in was started by a different portal user. Start again from the portal.');
     console.log(`✓ Slack connected: ${req.user.email} as ${r.slackName}`);
     activity.record(req.user, req.tenant, 'slack-connect', { slackName: r.slackName });
+    // Popup flow: close the popup; the portal page is polling /api/me and updates itself.
+    if (r.popup) return res.type('html').send('<!doctype html><meta charset="utf-8"><title>Slack connected</title><body style="font:15px system-ui;text-align:center;margin-top:30vh">Slack connected.<script>window.close()</script>');
     res.redirect(`${r.returnTo}${r.returnTo.includes('?') ? '&' : '?'}slack=connected`);
   } catch (e) {
     console.warn('slack connect failed:', e.message);
@@ -680,6 +682,7 @@ app.get('/api/slack/oauth/callback', requireUser, async (req, res) => {
     page('Couldn’t connect Slack', e.message.replace(/[<>&]/g, ''));
   }
 });
+app.get('/api/slack/status', requireUser, (req, res) => res.json(slackUsers.statusFor(req.user.id)));
 app.post('/api/slack/disconnect', requireUser, async (req, res) => {
   await slackUsers.disconnect(req.user.id);
   res.json({ ok: true });
