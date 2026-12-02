@@ -1,34 +1,34 @@
 {
-  "_readme": "Tableau Cloud content wiring. Two embedded dashboards: Value Intelligence (every customer) and Transportation Optimization & Savings (Vantage only). The KPI cards (Pulse metrics) and Premium benchmarks live inside the Value Intelligence dashboard. 'requires' lists the entitlements a customer must hold before the server will hand out the URL + token. 'width'/'height' = the dashboard's fixed size in Tableau. The portal reserves exactly that space, re-reads the real size from the Embedding API once loaded, and scales the dashboard down proportionally when the window is narrower.",
+  "_readme": "Tableau Cloud content wiring for the Kyndryl client portal. Two embedded dashboards on the 'Kyndryl - Infrastructure & AI Insights' workbook: Kyndryl Infrastructure Overview (every client) and AI Token Usage & Spend (clients with 'aiUsage'). Data sources: 'Kyndryl - Infrastructure Operations' and 'Kyndryl - AI Token Usage' (published, row-level security on client name / service tower / service). The Apex Transportation view is kept but hidden (no tenant has 'transportation'). 'requires' lists the entitlements a customer must hold before the server will hand out the URL + token. 'width'/'height' = the dashboard's fixed size in Tableau.",
   "views": {
     "valueIntelligence": {
-      "title": "Your Value Intelligence Dashboard",
-      "subtitle": "Year-to-date value KPIs · Value Realization by Engagement · Net Business Value Over Time · Engagement Health · Value-to-Investment · Premium Industry Benchmarks",
-      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/ApexConsulting-ClientValueIntelligence/YourValueIntelligenceDashboard",
+      "title": "Kyndryl Infrastructure Overview",
+      "subtitle": "Holiday capacity forecast · virtual server plan · service availability vs SLA · mainframe MIPS · spend vs budget · peer benchmarks",
+      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/Kyndryl-InfrastructureAIInsights/KyndrylInfrastructureOverview",
       "width": 1366,
       "height": 1200,
       "requires": [],
       "filters": [
         {
-          "field": "Service Line",
-          "label": "Service Line",
-          "allLabel": "All service lines"
+          "field": "Service Tower",
+          "label": "Service Tower",
+          "allLabel": "All service towers"
         },
         {
-          "field": "Engagement Type",
-          "label": "Engagement Type",
-          "allLabel": "All engagements"
+          "field": "Service",
+          "label": "Service",
+          "allLabel": "All services"
         }
       ],
       "contextLinks": {
         "_comment": "When the customer selects a mark whose [field] equals 'value', the portal offers a jump to the linked page (only if they're entitled to it).",
-        "field": "Engagement Type",
+        "field": "Service",
         "links": [
           {
-            "value": "Supply Chain Optimization",
-            "view": "transportation",
-            "to": "/transportation",
-            "label": "Explore Transportation Optimization & Savings"
+            "value": "AI Platform Services",
+            "view": "aiUsage",
+            "to": "/ai-usage",
+            "label": "Explore AI token usage & spend"
           }
         ]
       }
@@ -70,6 +70,28 @@
       "requires": [
         "transportation"
       ]
+    },
+    "aiUsage": {
+      "title": "AI Token Usage & Spend",
+      "subtitle": "Token spend by provider · AI spend vs budget · what's driving spend by application and model · business units · cost per 1M tokens",
+      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/Kyndryl-InfrastructureAIInsights/AITokenUsageSpend",
+      "width": 1366,
+      "height": 1100,
+      "requires": [
+        "aiUsage"
+      ],
+      "filters": [
+        {
+          "field": "Provider",
+          "label": "Provider",
+          "allLabel": "All providers"
+        },
+        {
+          "field": "Business Unit",
+          "label": "Business Unit",
+          "allLabel": "All business units"
+        }
+      ]
     }
   },
   "drilldown": {
@@ -82,52 +104,46 @@
     "targetFilterField": "Invoice Status"
   },
   "agent": {
-    "_comment": "Agent = Tableau Pulse Insight Brief. Scope = ONLY the Pulse metrics the signed-in user follows in Tableau, limited to these data sources (by name) and their portal entitlements ('requires'). Row-level security on the published data source scopes each metric to the user's rows. 'view' is the dashboard (views key) built on each data source — used for 'Open dashboard' actions.",
+    "_comment": "Agent = Tableau Pulse Insight Brief. Scope = ONLY the Pulse metrics the signed-in user follows in Tableau, limited to these data sources (by name) and their portal entitlements ('requires'). Row-level security on the published data source scopes each metric to the user's rows. 'view' is the dashboard (views key) built on each data source.",
     "suggestedQuestions": 4,
     "featuredMetrics": [
-      "Value Realization Rate",
-      "Value-to-Investment Ratio",
-      "Business Value Delivered",
-      "Engagement Health",
-      "Monthly Savings",
-      "Freight Cost",
-      "On-Time Milestone Rate",
-      "Hours Delivered vs. Plan (%)",
-      "Consulting Investment"
+      "Hybrid Cloud Compute Utilization",
+      "Service Availability",
+      "Infrastructure Capacity Utilization",
+      "Mainframe MIPS Consumed",
+      "Infrastructure Spend",
+      "AI Token Spend",
+      "Mainframe Batch On-Time Rate",
+      "Service Incidents",
+      "AI Tokens Consumed"
     ],
     "datasources": [
       {
-        "name": "Apex Consulting - Client Value Intelligence",
-        "label": "Value Intelligence",
+        "name": "Kyndryl - Infrastructure Operations",
+        "label": "Infrastructure",
         "requires": [],
         "view": "valueIntelligence",
-        "dateField": "Adjusted Date"
+        "dateField": "Date"
       },
       {
-        "name": "Apex Consulting - Operational Value & Savings",
-        "label": "Transportation",
+        "name": "Kyndryl - AI Token Usage",
+        "label": "AI usage",
         "requires": [
-          "transportation"
+          "aiUsage"
         ],
-        "view": "transportation",
+        "view": "aiUsage",
         "dateField": "Date"
       }
     ],
-    "_dateField": "dateField = the date field the dashboard's Pulse KPIs use (their time_dimension). The Data Agent filters to year to date on it by default so its numbers match the dashboard."
+    "_dateField": "dateField = the date field the Pulse metrics use (their time_dimension). The Data Agent filters to year to date on it by default."
   },
   "library": {
     "_comment": "Report library: every view the user can open in this project, limited to these workbooks and their portal entitlements.",
     "project": "Industry Demo: Professional Services",
     "workbooks": [
       {
-        "name": "Apex Consulting - Client Value Intelligence",
+        "name": "Kyndryl - Infrastructure & AI Insights",
         "requires": []
-      },
-      {
-        "name": "Apex Consulting - Operational Value & Savings",
-        "requires": [
-          "transportation"
-        ]
       }
     ]
   },
@@ -139,9 +155,9 @@
     "prewarmConcurrency": 2
   },
   "scorecard": {
-    "_comment": "Engagement scorecard built from this worksheet's summary data in the Value Intelligence dashboard.",
-    "worksheet": "Engagement Performance",
-    "keyField": "Engagement Type",
+    "_comment": "Service scorecard built from this worksheet's summary data in the Kyndryl Infrastructure Overview dashboard.",
+    "worksheet": "Service Performance",
+    "keyField": "Service",
     "maxRows": 25
   },
   "links": {
@@ -155,8 +171,12 @@
     ],
     "datasources": [
       {
-        "name": "Apex Consulting - Client Value Intelligence",
-        "label": "Engagement value data"
+        "name": "Kyndryl - Infrastructure Operations",
+        "label": "Infrastructure operations data"
+      },
+      {
+        "name": "Kyndryl - AI Token Usage",
+        "label": "AI token usage data (MuleSoft)"
       }
     ]
   },
@@ -165,40 +185,76 @@
     "tokenDays": 30,
     "items": [
       {
-        "key": "engagement-monthly",
-        "title": "Engagement performance by month",
-        "datasource": "Apex Consulting - Client Value Intelligence",
+        "key": "service-monthly",
+        "title": "Service performance by month",
+        "datasource": "Kyndryl - Infrastructure Operations",
         "fields": [
           {
             "fieldCaption": "Client Name"
           },
           {
-            "fieldCaption": "Service Line"
+            "fieldCaption": "Service Tower"
           },
           {
-            "fieldCaption": "Engagement Type"
-          },
-          {
-            "fieldCaption": "Engagement Status"
+            "fieldCaption": "Service"
           },
           {
             "fieldCaption": "Date",
             "function": "TRUNC_MONTH"
           },
           {
-            "fieldCaption": "Business Value Delivered",
+            "fieldCaption": "Availability",
+            "function": "AVG"
+          },
+          {
+            "fieldCaption": "Capacity Utilization",
+            "function": "AVG"
+          },
+          {
+            "fieldCaption": "Incidents",
             "function": "SUM"
           },
           {
-            "fieldCaption": "Consulting Investment",
+            "fieldCaption": "Spend",
             "function": "SUM"
           },
           {
-            "fieldCaption": "Billable Hours",
+            "fieldCaption": "Budget",
+            "function": "SUM"
+          }
+        ]
+      },
+      {
+        "key": "ai-tokens-monthly",
+        "title": "AI token usage by month (MuleSoft-collected)",
+        "datasource": "Kyndryl - AI Token Usage",
+        "fields": [
+          {
+            "fieldCaption": "Provider"
+          },
+          {
+            "fieldCaption": "Model"
+          },
+          {
+            "fieldCaption": "Application"
+          },
+          {
+            "fieldCaption": "Business Unit"
+          },
+          {
+            "fieldCaption": "Date",
+            "function": "TRUNC_MONTH"
+          },
+          {
+            "fieldCaption": "Total Tokens",
             "function": "SUM"
           },
           {
-            "fieldCaption": "Planned Hours",
+            "fieldCaption": "Cost",
+            "function": "SUM"
+          },
+          {
+            "fieldCaption": "AI Budget",
             "function": "SUM"
           }
         ]
@@ -206,29 +262,27 @@
     ]
   },
   "benchmarks": {
-    "_comment": "Premium Industry Benchmarks. 'cover' blurs the benchmarks tile inside the Value Intelligence dashboard for clients without the 'benchmarks' entitlement (demo upsell — the real enforcement is the server-gated /benchmarks page). The /benchmarks page is a custom (headless) d3 view built from these fields of the published data source, queried with VizQL Data Service as the user (row-level security applies).",
+    "_comment": "Premium Peer Infrastructure Benchmarks: custom (headless) d3 page from the 'Kyndryl - Infrastructure Operations' data source (VizQL Data Service as the user, so RLS applies). 'cover' blurs the benchmarks tile inside the dashboard for clients without 'benchmarks'.",
     "requires": [
       "benchmarks"
     ],
     "price": "$5/month",
     "cover": {
       "view": "valueIntelligence",
-      "worksheet": "Industry Performance Benchmarks"
+      "worksheet": "Peer Infrastructure Benchmarks"
     },
-    "datasource": "Apex Consulting - Client Value Intelligence"
+    "datasource": "Kyndryl - Infrastructure Operations"
   },
   "goals": {
     "_comment": "Premium: clients create their OWN Tableau Pulse metric with a goal — the portal creates a brand-new Pulse metric definition on this data source (POST /api/-/pulse/definitions) from the field below, then the client's metric on it (metrics:getOrCreate, filtered to their client + optional engagement), sets the goal (PATCH metric goals) and follows it (POST subscriptions). No dependency on existing Pulse content. 'field' / 'timeField' are data source field captions (resolved to field names with VizQL Data Service read-metadata); a measure is offered only if the data source has it.",
-    "datasource": "Apex Consulting - Client Value Intelligence",
-    "timeField": "Adjusted Date",
+    "datasource": "Kyndryl - Infrastructure Operations",
+    "timeField": "Date",
     "dimensions": [
       "Client Name",
-      "Subscription Tier",
-      "Engagement Type",
-      "Service Line",
-      "Industry Vertical",
-      "Region",
-      "Engagement Status"
+      "Service Tower",
+      "Service",
+      "Location",
+      "Service Status"
     ],
     "measures": [
       {
@@ -239,66 +293,60 @@
         "percentile": true
       },
       {
-        "field": "Value Realization Rate",
-        "label": "Value Realization Rate",
+        "field": "Availability",
+        "label": "Service Availability",
         "aggregation": "AVERAGE",
         "format": "PERCENT"
       },
       {
-        "field": "On-Time Milestone Rate",
-        "label": "On-Time Milestone Rate",
+        "field": "Capacity Utilization",
+        "label": "Capacity Utilization",
+        "aggregation": "AVERAGE",
+        "format": "PERCENT",
+        "downIsGood": true
+      },
+      {
+        "field": "Batch On-Time Rate",
+        "label": "Mainframe Batch On-Time Rate",
         "aggregation": "AVERAGE",
         "format": "PERCENT"
       },
       {
-        "field": "Hours vs Plan",
-        "label": "Hours Delivered vs. Plan (%)",
+        "field": "MIPS Consumed",
+        "label": "Mainframe MIPS Consumed",
         "aggregation": "AVERAGE",
-        "format": "PERCENT"
+        "format": "NUMBER",
+        "downIsGood": true
       },
       {
-        "field": "Engagement Health",
-        "label": "Engagement Health",
-        "aggregation": "AVERAGE",
-        "format": "NUMBER"
-      },
-      {
-        "field": "Cycle Time Reduction",
-        "label": "Cycle Time Reduction",
+        "field": "Service Health",
+        "label": "Service Health",
         "aggregation": "AVERAGE",
         "format": "NUMBER"
       },
       {
-        "field": "Productivity Improvement",
-        "label": "Productivity Improvement",
-        "aggregation": "AVERAGE",
-        "format": "NUMBER"
-      },
-      {
-        "field": "Business Value Delivered",
-        "label": "Business Value Delivered",
-        "aggregation": "SUM",
-        "format": "CURRENCY"
-      },
-      {
-        "field": "Net Business Value",
-        "label": "Net Business Value",
-        "aggregation": "SUM",
-        "format": "CURRENCY"
-      },
-      {
-        "field": "Operational Cost Savings",
-        "label": "Operational Cost Savings",
-        "aggregation": "SUM",
-        "format": "CURRENCY"
-      },
-      {
-        "field": "Consulting Investment",
-        "label": "Consulting Investment",
+        "field": "Spend",
+        "label": "Infrastructure Spend",
         "aggregation": "SUM",
         "format": "CURRENCY",
         "downIsGood": true
+      },
+      {
+        "field": "Incidents",
+        "label": "Service Incidents",
+        "aggregation": "SUM",
+        "format": "NUMBER",
+        "downIsGood": true
       }
     ]
+  },
+  "briefing": {
+    "_comment": "Home briefing KPIs and stories, queried live with VizQL Data Service as the user (RLS applies).",
+    "infra": "Kyndryl - Infrastructure Operations",
+    "tokens": "Kyndryl - AI Token Usage",
+    "headroom": 0.75,
+    "sla": 0.9995,
+    "provisionedServers": 40,
+    "mipsCapacity": 5200
   }
 }

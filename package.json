@@ -2,7 +2,7 @@
   "name": "apex-client-value-intelligence",
   "version": "1.0.0",
   "private": true,
-  "description": "Apex Consulting Client Value Intelligence Portal — Tableau Embedded CBS / Professional Services demo (React + Connected Apps Direct Trust + user attribute RLS)",
+  "description": "Apex Consulting Client Value Intelligence Portal \u2014 Tableau Embedded CBS / Professional Services demo (React + Connected Apps Direct Trust + user attribute RLS)",
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.cjs",
@@ -13,7 +13,8 @@
     "check": "node scripts/check-config.cjs",
     "test": "node --test test/*.test.cjs",
     "mcp": "node scripts/mcp-server.cjs",
-    "dev:mcp": "node scripts/dev.cjs --mcp"
+    "dev:mcp": "node scripts/dev.cjs --mcp",
+    "generate-kyndryl-data": "node scripts/generate-kyndryl-data.cjs"
   },
   "engines": {
     "node": ">=20.0.0"

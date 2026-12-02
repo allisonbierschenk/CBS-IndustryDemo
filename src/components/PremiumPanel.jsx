@@ -11,7 +11,7 @@ export default function PremiumPanel({ me }) {
   const contact = useContact();
   const premium = me.entitlements.includes('benchmarks');
   const t = me.tenant;
-  const peers = `${t.industry.toLowerCase()} peer group`;
+  const peers = `peer group of Kyndryl-managed ${t.industry.toLowerCase()} environments`;
 
   return (
     <div className={`bench-card${premium ? ' is-premium' : ''}`}>
@@ -25,18 +25,18 @@ export default function PremiumPanel({ me }) {
         </div>
         <p>
           {premium
-            ? `Premium includes Industry Performance Benchmarks (vs an anonymized ${peers}), your own metrics with goals, and build-your-own reports.`
-            : `Premium adds Industry Performance Benchmarks — how you compare with an anonymized ${peers} — your own metrics with goals, and build-your-own reports. They aren't part of your Standard subscription.`}
+            ? `Premium includes Peer Infrastructure Benchmarks (vs an anonymized ${peers}), AI usage & spend tracking, your own Pulse metrics with goals, and build-your-own reports.`
+            : `Premium adds Peer Infrastructure Benchmarks — how you compare with an anonymized ${peers} — your own metrics with goals, and build-your-own reports. They aren't part of your Standard subscription.`}
         </p>
       </div>
       {premium ? (
         <Link className="btn btn-dark" to="/benchmarks">
-          Open Industry Benchmarks
+          Open Peer Benchmarks
           <Icon name="arrowRight" />
         </Link>
       ) : (
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-ghost" onClick={() => contact('Premium subscription', `We'd like to learn more about adding Industry Performance Benchmarks for ${t.clientName}.`)}>
+          <button className="btn btn-ghost" onClick={() => contact('Premium subscription', `We'd like to learn more about adding Peer Infrastructure Benchmarks for ${t.clientName}.`)}>
             Ask about Premium
           </button>
           <UpgradeButton className="btn btn-dark" label="Upgrade to Premium" />

@@ -7,17 +7,17 @@ import TierBadge from './TierBadge.jsx';
 
 export function Brand({ to = '/' }) {
   return (
-    <Link className="brand" to={to} aria-label="Apex Consulting home">
-      <img src="/img/apex-mark.svg" alt="" />
+    <Link className="brand" to={to} aria-label="Kyndryl client portal home">
+      <img className="brand-logo" src="/img/kyndryl/kyndryl-logo.svg" alt="Kyndryl" />
+      <span className="brand-sep" aria-hidden="true" />
       <span>
-        Apex.<small>Client Value Intelligence</small>
+        Client Portal<small>Managed infrastructure &amp; AI insights</small>
       </span>
     </Link>
   );
 }
 
 // Navigation is derived from server-resolved entitlements in /api/me.
-// Industry Benchmarks lives inside the Value Intelligence dashboard, so it's an in-page link.
 export default function TopBar() {
   const { me } = useSession();
   const contact = useContact();
@@ -33,19 +33,20 @@ export default function TopBar() {
           Pulse Agent
         </NavLink>
         <Link to="/dashboards" aria-current={onDashboards ? 'page' : undefined}>
-          Value Intelligence
+          Infrastructure
         </Link>
+        {me.views.aiUsage?.entitled && <NavLink to="/ai-usage">AI Usage &amp; Spend</NavLink>}
         {me.views.transportation?.entitled && <NavLink to="/transportation">Transportation</NavLink>}
         <NavLink to="/reports">Reports</NavLink>
         <NavLink to="/benchmarks">
-          Industry Benchmarks
+          Peer Benchmarks
           {!me.entitlements.includes('benchmarks') && <Icon name="lock" className="lock" />}
         </NavLink>
       </nav>
       <div className="topbar-right">
         <button className="btn btn-dark btn-sm" onClick={() => contact()}>
           <Icon name="mail" />
-          Contact Apex
+          Contact Kyndryl
         </button>
         <TierBadge tier={me.tenant.tier} />
         <AccountMenu />

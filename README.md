@@ -1,3 +1,5 @@
+> **Kyndryl branch:** this branch customizes the portal for Kyndryl (Crestline Partners). See [docs/KYNDRYL.md](docs/KYNDRYL.md) for the personas, the Tableau content, the story in the data and how to rebuild it.
+
 # Apex Consulting · Client Value Intelligence Portal
 
 A Tableau Embedded industry demo for Consumer & Business Services, focused on professional services (management and technology consulting). Apex Consulting embeds Tableau dashboards and Tableau Pulse into a client portal so that five customer organizations each get a live, row-level-secured view of the value Apex delivers.

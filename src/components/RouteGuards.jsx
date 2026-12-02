@@ -21,12 +21,12 @@ export function RequireView({ view, children }) {
           This analytics experience isn’t part of {me.tenant.clientName}’s portal
         </h1>
         <p className="muted">
-          Detailed operational dashboards are provisioned per engagement. Your Value Intelligence Dashboard covers every active
-          engagement.
+          Additional dashboards are provisioned per service. Your Kyndryl Infrastructure Overview covers every service Kyndryl
+          manages for you.
         </p>
         <Link className="btn btn-dark" to="/dashboards">
           <Icon name="arrowLeft" />
-          Back to Value Intelligence
+          Back to Infrastructure
         </Link>
       </section>
     </div>

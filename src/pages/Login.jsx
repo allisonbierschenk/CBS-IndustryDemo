@@ -10,6 +10,7 @@ import DemoReset from '../components/DemoReset.jsx';
 export default function Login() {
   const { status, signInAs } = useSession();
   const [personas, setPersonas] = useState(null);
+  const [resetOwner, setResetOwner] = useState(null);
   const [error, setError] = useState('');
   const [params] = useSearchParams();
   // Shared links land here as /login?next=<internal path>; anything else goes Home.
@@ -18,7 +19,10 @@ export default function Login() {
 
   useEffect(() => {
     api('/api/users')
-      .then((d) => setPersonas(d.personas))
+      .then((d) => {
+        setPersonas(d.personas);
+        setResetOwner(d.resetOwner || d.personas.find((p) => p.owner) || null);
+      })
       .catch((e) => setError(e.message));
   }, []);
 
@@ -48,7 +52,7 @@ export default function Login() {
           <section className="signin">
             <div className="signin-card">
               <h1>Sign in to your client portal</h1>
-              <p className="muted">Choose who you are. Each user sees only their own organization&apos;s engagements.</p>
+              <p className="muted">Choose who you are. Each user sees only the services Kyndryl manages for their own organization.</p>
               {next && <div className="notice info" style={{ margin: '0 0 12px' }}>Sign in to open the shared link. You&apos;ll see it with your own data access.</div>}
               {linkExpired && <div className="notice" style={{ margin: '0 0 12px' }}>That shared link has expired or isn&apos;t valid. Ask the sender for a new one.</div>}
               {error && (
@@ -60,9 +64,9 @@ export default function Login() {
               {personas && <PersonaList personas={personas} onPick={pick} />}
             </div>
             {/* Presenter: reset the demo's Pulse metrics before a run (runs as the demo owner). */}
-            {personas?.some((p) => p.owner) && (
+            {resetOwner && (
               <div style={{ marginTop: 16 }}>
-                <DemoReset owner={personas.find((p) => p.owner)} />
+                <DemoReset owner={resetOwner} />
               </div>
             )}
           </section>

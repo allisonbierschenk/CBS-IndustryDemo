@@ -139,7 +139,7 @@ export default function Alerts() {
                     {m.detail && <span className="metric-detail"> · {m.detail}</span>}
                   </b>
                   <span>
-                    {m.following ? (m.via === 'group' ? 'Following · set by your Apex team' : 'Following') : 'Not following'}
+                    {m.following ? (m.via === 'group' ? 'Following · set by your Kyndryl team' : 'Following') : 'Not following'}
                     {m.goal && <span className="goal-chip">🎯 {m.goal.name}: {m.goal.display}</span>}
                   </span>
                 </div>
@@ -240,7 +240,7 @@ function CreateMetricForm({ onCreated }) {
             {(defs || []).map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
-                {d.source && d.source !== 'Value Intelligence' ? ` (${d.source})` : ''}
+                {d.source && d.source !== 'Infrastructure' ? ` (${d.source})` : ''}
               </option>
             ))}
           </select>

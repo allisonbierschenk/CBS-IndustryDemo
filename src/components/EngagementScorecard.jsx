@@ -43,7 +43,7 @@ export default function EngagementScorecard({ viz, worksheet, keyField, maxRows 
     <div className="viz-card scorecard">
       <div className="viz-card-head">
         <div>
-          <h3>Engagement scorecard</h3>
+          <h3>Service scorecard</h3>
           <p>From your dashboard’s “{worksheet}” data · select a row to focus the dashboard</p>
         </div>
         <InfoTip kind="scorecard" extra={{ worksheet }} label="About the scorecard" />

@@ -4,6 +4,7 @@ import Layout from './components/Layout.jsx';
 import { RequireAuth, RequireView } from './components/RouteGuards.jsx';
 import Activity from './pages/Activity.jsx';
 import Agent from './pages/Agent.jsx';
+import AiUsage from './pages/AiUsage.jsx';
 import Benchmarks from './pages/Benchmarks.jsx';
 import DemoGuide from './pages/DemoGuide.jsx';
 import SlackSetupGuide from './pages/SlackSetupGuide.jsx';
@@ -28,7 +29,7 @@ export default function App() {
   if (status === 'loading') {
     return (
       <div className="boot">
-        <img src="/img/apex-mark.svg" alt="Loading" width="44" height="44" />
+        <img src="/img/kyndryl/kyndryl-logo.svg" alt="Loading" width="140" height="44" />
       </div>
     );
   }
@@ -74,6 +75,14 @@ export default function App() {
             <RequireView view="invoiceDetails">
               {/* drill-down normally happens inside the workbook; only use this page if a details view is configured */}
               {me?.views.invoiceDetails?.configured ? <InvoiceDetails /> : <Navigate to="/transportation" replace />}
+            </RequireView>
+          }
+        />
+        <Route
+          path="ai-usage"
+          element={
+            <RequireView view="aiUsage">
+              <AiUsage />
             </RequireView>
           }
         />

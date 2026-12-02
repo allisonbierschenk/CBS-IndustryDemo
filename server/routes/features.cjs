@@ -45,7 +45,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     res.json({ ok: true });
   });
   app.get('/api/activity', requireUser, (req, res) => {
-    if (!(req.user.roles || []).includes('activity')) return res.status(403).json({ error: 'Activity log is available to Apex administrators only.' });
+    if (!(req.user.roles || []).includes('activity')) return res.status(403).json({ error: 'Activity log is available to Kyndryl administrators only.' });
     res.json({ entries: activity.list({ type: req.query.type || undefined, client: req.query.client || undefined, limit: 300 }) });
   });
   function sanitize(d) {
@@ -124,7 +124,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       if (!c) continue;
       insightsFor.set(c.item.metadata.metric_id, [...(insightsFor.get(c.item.metadata.metric_id) || []), { type: si.type, text, facts: si.facts || {} }]);
     }
-    const ROUTES = { valueIntelligence: '/dashboards', transportation: '/transportation' };
+    const ROUTES = { valueIntelligence: '/dashboards', aiUsage: '/ai-usage', transportation: '/transportation' };
     const rows = [];
     const onTrack = [];
     for (const c of ctx) {
@@ -571,7 +571,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     if (!ent(req.tenant).has('goals')) return res.status(403).json({ error: 'Creating your own metrics with goals is part of Premium.' });
     try {
       const { measures } = await goalCatalog(req.user);
-      res.json({ definitions: measures.map((m) => ({ id: m.field, name: m.label, source: 'Value Intelligence', unit: unitOf(m), upIsGood: !m.downIsGood })) });
+      res.json({ definitions: measures.map((m) => ({ id: m.field, name: m.label, source: 'Infrastructure', unit: unitOf(m), upIsGood: !m.downIsGood })) });
     } catch (e) {
       fail(res, e);
     }
@@ -600,16 +600,16 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const clients = store.scopeFor(req.user).clients;
       const filters = [
         { field: 'Client Name', operator: 'OPERATOR_EQUAL', categorical_values: clients.map((c) => ({ string_value: c })) },
-        ...(engagement ? [{ field: 'Engagement Type', operator: 'OPERATOR_EQUAL', categorical_values: [{ string_value: engagement }] }] : [])
+        ...(engagement ? [{ field: 'Service', operator: 'OPERATOR_EQUAL', categorical_values: [{ string_value: engagement }] }] : [])
       ];
-      const label = m.percentile ? `${engagement ? `${engagement} Engagement` : 'Overall'} Benchmark` : `${m.label}${engagement ? ` · ${engagement}` : ''}`;
+      const label = m.percentile ? `${engagement ? `${engagement}` : 'Overall'} Benchmark` : `${m.label}${engagement ? ` · ${engagement}` : ''}`;
       const def = await pulse.request(
         req.user,
         'POST',
         '/pulse/definitions',
         {
           name: `${label} · ${req.tenant.clientName}`,
-          description: `${req.user.name}'s goal metric, created in the Apex client portal.`,
+          description: `${req.user.name}'s goal metric, created in the Kyndryl client portal.`,
           specification: {
             datasource: { id: cat.luid },
             basic_specification: { measure: { field: m.fieldName, aggregation: `AGGREGATION_${m.aggregation}` }, time_dimension: { field: cat.timeFieldName }, filters },
@@ -775,7 +775,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
   // even though Pulse still has it. Re-adopt from Pulse every followed metric whose definition this portal created
   // for this user — the description we write on create, the " · <client>" name suffix, and the user as its last
   // editor — so it's listed, and can be deleted / reset, after signing out and back in.
-  const PORTAL_MARK = 'created in the Apex client portal.';
+  const PORTAL_MARK = 'created in the Kyndryl client portal.';
   async function syncOwnFromPulse(user, tenant) {
     const ctx = await pulse.metricContext(user, agentScope(tenant));
     const me = await pulse.me(user);
@@ -946,7 +946,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const me = await pulse.me(req.user);
       const subs = await pulse.request(req.user, 'GET', `/pulse/subscriptions?user_id=${me.userId}&metric_id=${encodeURIComponent(req.params.metricId)}`);
       const mine = (subs.subscriptions || []).find((s) => s.follower?.user_id === me.userId);
-      if (!mine) return res.status(409).json({ error: 'You follow this metric through a group — ask your Apex team to change group follows.' });
+      if (!mine) return res.status(409).json({ error: 'You follow this metric through a group — ask your Kyndryl team to change group follows.' });
       await pulse.request(req.user, 'DELETE', `/pulse/subscriptions/${mine.id}`);
       pulse.resetContext(req.user);
       attentionCache.delete(attentionKey(req.user));
@@ -975,19 +975,20 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const month = { fieldCaption: 'Date', function: 'TRUNC_MONTH', fieldAlias: 'Month' };
       const avg = (f, alias) => ({ fieldCaption: f, function: 'AVG', fieldAlias: alias });
       const [byEngagement, kpis, vertical] = await Promise.all([
-        q([{ fieldCaption: 'Engagement Type', fieldAlias: 'Engagement' }, month, avg('Benchmark Percentile', 'Percentile'), avg('Benchmark Target', 'Target'), { fieldCaption: 'Business Value Delivered', function: 'SUM', fieldAlias: 'Value' }]),
-        q([month, avg('Value Realization Rate', 'VRR'), avg('Value Realization Target', 'VRR Target'), avg('Engagement Health', 'Health'), avg('Engagement Health Target', 'Health Target'), avg('Cycle Time Reduction', 'Cycle'), avg('Cycle Time Target', 'Cycle Target'), avg('Benchmark Percentile', 'Percentile')]),
+        // Kyndryl: one row per managed service (shown as the "engagements" on the page), sized by spend.
+        q([{ fieldCaption: 'Service', fieldAlias: 'Engagement' }, month, avg('Benchmark Percentile', 'Percentile'), avg('Benchmark Target', 'Target'), { fieldCaption: 'Spend', function: 'SUM', fieldAlias: 'Value' }]),
+        q([month, avg('Availability', 'VRR'), avg('Availability Target', 'VRR Target'), avg('Service Health', 'Health'), avg('Service Health Target', 'Health Target'), avg('Batch On-Time Rate', 'Cycle'), avg('Capacity Threshold', 'Cycle Target'), avg('Benchmark Percentile', 'Percentile')]),
         q([{ fieldCaption: 'Industry Vertical', fieldAlias: 'Vertical' }])
       ]);
       // Synthetic data runs past today; only use months that have happened.
       const now = new Date();
       const cutoff = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const inPast = (r) => String(r.Month).slice(0, 7) <= cutoff;
+      const inPast = (r) => String(r.Month).slice(0, 7) < cutoff && r.Percentile != null; // complete, actual months only
       activity.record(req.user, req.tenant, 'report-view', { view: 'Industry Benchmarks' });
       res.json({
         vertical: vertical.map((v) => v.Vertical).filter(Boolean),
-        engagements: byEngagement.filter(inPast).map((r) => ({ engagement: r.Engagement, month: String(r.Month).slice(0, 7), percentile: r.Percentile, target: r.Target, value: r.Value })),
-        kpis: kpis.filter(inPast).map((r) => ({ month: String(r.Month).slice(0, 7), vrr: r.VRR, vrrTarget: r['VRR Target'], health: r.Health, healthTarget: r['Health Target'], cycle: r.Cycle, cycleTarget: r['Cycle Target'], percentile: r.Percentile })).sort((a, b) => a.month.localeCompare(b.month))
+        engagements: byEngagement.filter(inPast).filter((r) => r.Value != null).map((r) => ({ engagement: r.Engagement, month: String(r.Month).slice(0, 7), percentile: r.Percentile, target: r.Target, value: r.Value })),
+        kpis: kpis.filter(inPast).filter((r) => r.VRR != null).map((r) => ({ month: String(r.Month).slice(0, 7), vrr: r.VRR, vrrTarget: r['VRR Target'], health: r.Health, healthTarget: r['Health Target'], cycle: r.Cycle, cycleTarget: r['Cycle Target'], percentile: r.Percentile })).sort((a, b) => a.month.localeCompare(b.month))
       });
     } catch (e) {
       fail(res, e);

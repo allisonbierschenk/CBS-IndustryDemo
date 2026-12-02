@@ -5,7 +5,7 @@ import { logJwt } from './jwtDebug.js';
 let libPromise = null;
 
 export function loadEmbeddingLibrary(url) {
-  if (!url) return Promise.reject(new Error('TABLEAU_SERVER is not configured on the Apex server.'));
+  if (!url) return Promise.reject(new Error('TABLEAU_SERVER is not configured on the portal server.'));
   if (libPromise) return libPromise;
   // Already on the page (e.g. this module was re-evaluated by a dev hot reload): don't add a second copy —
   // a second copy re-registers Tableau's custom elements ("Custom element … already defined").

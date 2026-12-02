@@ -42,7 +42,14 @@ function canAccessView(tenant, viewKey) {
 function scopeFor(user) {
   const a = user.attributes || {};
   const list = (k) => (Array.isArray(a[k]) ? a[k] : a[k] ? [a[k]] : []);
-  const scope = { clients: list('client name'), serviceLines: list('service line'), engagementTypes: list('engagement type') };
+  // Kyndryl: 'service tower' / 'service' (falls back to the Apex 'service line' / 'engagement type' attributes).
+  const towers = list('service tower');
+  const services = list('service');
+  const scope = {
+    clients: list('client name'),
+    serviceLines: towers.length ? towers : list('service line'),
+    engagementTypes: services.length ? services : list('engagement type')
+  };
   const all = tenantFor(user)?.engagements || [];
   const allLines = new Set(all.map((e) => e.serviceLine));
   const allTypes = new Set(all.map((e) => e.dataValue || e.name));
@@ -53,7 +60,7 @@ function scopeFor(user) {
   const typesNarrower = typesWithinLines.some((x) => !scope.engagementTypes.includes(x));
   const parts = [scope.clients.join(' + ')];
   if (typesNarrower) parts.push(scope.engagementTypes.join(', '));
-  else if (fewerLines) parts.push(`${scope.serviceLines.join(', ')} service line`);
+  else if (fewerLines) parts.push(`${scope.serviceLines.join(', ')}${towers.length ? '' : ' service line'}`);
   scope.narrowed = fewerLines || fewerTypes;
   scope.label = parts.join(' · ');
   return scope;
@@ -73,7 +80,7 @@ function engagementsFor(user, tenant) {
 /** Demo Slack destinations for a tenant when Slack isn't connected (display names only, nothing is posted). */
 function demoSlackChannelsFor(tenant) {
   const slug = String(tenant.shortName || tenant.clientName).toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return [`#${slug}-apex-engagement`, `#${slug}-leadership`, `#${slug}-operations`, '@ Your Apex engagement lead'];
+  return [`#${slug}-kyndryl`, `#${slug}-it-leadership`, `#${slug}-infrastructure-ops`, '@ Your Kyndryl client partner'];
 }
 
 /** "Northstar Enterprises" → "northstar-enterprises" (how Slack names a channel created from that name). */
@@ -97,4 +104,7 @@ function publicUser(user) {
   return { id: user.id, name: user.name, title: user.title, email: user.email, persona: user.persona, roles: user.roles || [], attributes: user.attributes };
 }
 
-module.exports = { users, tenants, content, findUserById, tenantFor, entitlementsFor, canAccessView, publicUser, scopeFor, engagementsFor, demoSlackChannelsFor, slackChannelsFor };
+/** Users shown on the sign-in page and the presenter's Switch account list ('hidden' users stay in the store). */
+const visibleUsers = () => users.filter((u) => !u.hidden);
+
+module.exports = { visibleUsers, users, tenants, content, findUserById, tenantFor, entitlementsFor, canAccessView, publicUser, scopeFor, engagementsFor, demoSlackChannelsFor, slackChannelsFor };

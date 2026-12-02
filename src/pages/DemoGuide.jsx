@@ -19,11 +19,13 @@ const TECH = {
   meta: { label: 'Metadata API', color: '#6b5b2e', note: 'Tableau Catalog over GraphQL: lineage, field descriptions and formulas, certification and data quality warnings — read as the signed-in user.' },
   vds: { label: 'VizQL Data Service', color: '#0f8a8a', note: 'Governed data as JSON/CSV, queried as the user — same security as the dashboards.' },
   author: { label: 'Web authoring', color: '#c0398a', note: 'Tableau’s editor embedded on the governed data source.' },
-  portal: { label: 'Portal entitlements', color: '#2a312e', note: 'Apex’s app decides what a client’s subscription includes — enforced on the server, not hidden in the UI.' }
+  portal: { label: 'Portal entitlements', color: '#2a312e', note: 'Kyndryl’s app decides what a customer’s subscription includes — enforced on the server, not hidden in the UI.' },
+  mule: { label: 'MuleSoft', color: '#00a1df', note: 'MuleSoft connectors collect each AI provider’s usage (OpenAI, Anthropic, Google) daily into the governed data source Tableau reads. Demo: sample data, no live connectors.' }
 };
 
 const ROLE = {
   exec: { icon: 'users', label: 'Executive' },
+  practitioner: { icon: 'grid', label: 'Practitioner' },
   lead: { icon: 'grid', label: 'Service-line lead' },
   owner: { icon: 'target', label: 'Engagement owner' },
   portfolio: { icon: 'people', label: 'Portfolio partner' }
@@ -36,21 +38,16 @@ const GROUPS = [
   { key: 'money', label: 'Data monetization', icon: 'star', note: 'Premium tier and upsell' }
 ];
 
-// story = what they represent; focus = what to point at on Value Intelligence.
+// story = what they represent; focus = what to point at on the Home briefing / Infrastructure dashboard.
 const PERSONAS = [
-  { id: 'elena', name: 'Elena Ortiz', first: 'Elena', company: 'Vantage Group', role: 'exec', plan: 'premium', transport: true, story: 'The showcase client — every engagement improving; has the Transportation engagement.', focus: 'Supply Chain Optimization: falling freight cost and rising realized savings.' },
-  { id: 'dana', name: 'Dana Whitfield', first: 'Dana', company: 'Northstar Enterprises', role: 'exec', plan: 'standard', story: 'A relationship under pressure — Operational Transformation value has collapsed.', focus: 'Operational Transformation’s value realization has collapsed, while Technology Modernization holds up.' },
-  { id: 'priya', name: 'Priya Raman', first: 'Priya', company: 'Crestline Partners', role: 'exec', plan: 'premium', story: 'A Premium success story — Digital Transformation is the top performer.', focus: 'Digital Transformation is the top performer; two engagements show minor friction.' },
-  { id: 'marcus', name: 'Marcus Bell', first: 'Marcus', company: 'Meridian Solutions', role: 'exec', plan: 'standard', story: 'Risk visibility — ERP Implementation over budget, milestones slipping.', focus: 'ERP Implementation: Engagement Health has fallen and milestones are slipping.' },
-  { id: 'jordan', name: 'Jordan Hayes', first: 'Jordan', company: 'Helix Industries', role: 'exec', plan: 'standard', story: 'Apex’s newest client — about four months of history.', focus: 'The early-stage notice: strong momentum, but not enough history for year-over-year comparisons.' },
-  { id: 'sam', name: 'Sam Patel', first: 'Sam', company: 'Northstar Enterprises', role: 'lead', plan: 'standard', story: 'Same company as Dana, but only the Operations service line.', focus: 'Only Operations engagements appear — the Technology engagement Dana sees is gone.' },
-  { id: 'maya', name: 'Maya Chen', first: 'Maya', company: 'Crestline Partners', role: 'owner', plan: 'premium', story: 'Sees one engagement only — Digital Transformation.', focus: 'One engagement only: every KPI and chart is Digital Transformation.' },
-  { id: 'alex', name: 'Alex Morgan', first: 'Alex', company: 'West Region Portfolio', role: 'portfolio', plan: 'premium', story: 'An Apex partner covering two clients with one login.', focus: 'Crestline and Helix combined in one view — and nothing from any other client.' }
+  { id: 'priya', name: 'Priya Raman', first: 'Priya', company: 'Crestline Partners', role: 'exec', plan: 'premium', ai: true, story: 'CIO of a Kyndryl-managed retailer heading into the holiday peak. Sees every service tower.', focus: 'The holiday forecast: Hybrid Cloud Compute peaks at ~94% on Dec 21 — 10 more virtual servers keep it under the 75% headroom target.' },
+  { id: 'maya', name: 'Maya Chen', first: 'Maya', company: 'Crestline Partners', role: 'practitioner', plan: 'premium', ai: true, story: 'Cloud infrastructure manager — sees only Cloud & Infrastructure and Applications & AI services.', focus: 'Only her four services appear — mainframe, network and security are gone from every chart, tile and Pulse metric.' }
 ];
 
 // F(id, group, label, build, unavailable?) — one demo feature.
 const F = (id, group, label, build, unavailable) => ({ id, group, label, build, unavailable });
-const onlyElena = (p) => (p.transport ? null : 'Elena only (Transportation)');
+const onlyElena = (p) => (p.transport ? null : 'Transportation is hidden in the Kyndryl demo');
+const onlyAi = (p) => (p.ai ? null : 'Customers with AI usage');
 const onlyStandard = (p) => (p.plan === 'standard' ? null : 'Standard clients');
 const onlyPremium = (p) => (p.plan === 'premium' ? null : 'Premium clients');
 
@@ -73,7 +70,7 @@ const FEATURES = [
   F('hood', 'core', null, () => ({
     title: 'Under the hood',
     where: 'Presenter dock → Under the hood',
-    do: 'Show the JWT the portal just signed: sub = the user’s email, plus client name, service line and engagement type. Open it in jwt.io.',
+    do: 'Show the JWT the portal just signed: sub = the user’s email, plus client name, service tower and service. Open it in jwt.io.',
     say: 'This token is all Tableau needs — no passwords, no second login.',
     tech: ['jwt', 'rls'],
     ask: [
@@ -81,6 +78,48 @@ const FEATURES = [
       ['What is the token allowed to do?', 'Only what its scopes list — e.g. read content, query data (VizQL Data Service), and for Premium goals create, update and delete Pulse metric definitions and metrics through the Pulse REST API. Always as this user, under their permissions and row-level security.']
     ]
   })),
+  F('briefing', 'core', null, (p) => ({
+    title: 'The personalized briefing',
+    where: 'Home',
+    do: `Read the banner: “Here’s what’s happening, what needs attention, and what you can do next.” Walk the four tiles — service availability vs the 99.95% SLA, infrastructure capacity, mainframe MIPS, spend vs budget — each with its 12-month trend. Hover the (i) on What’s happening.`,
+    say: `${p.first} opens one page and knows how the environment Kyndryl runs for them is doing — no report pack, no status call.`,
+    money: 'A briefing customers open every week keeps Kyndryl in the conversation before renewal, not just at it.',
+    tech: ['vds', 'rls'],
+    ask: [
+      ['Where do the tiles come from?', 'VizQL Data Service queries, as the signed-in user, on the “Kyndryl - Infrastructure Operations” published data source — the same one behind the dashboard and the Pulse metrics. Row-level security applies.'],
+      ['Is this real Kyndryl data?', 'No — consistent sample data for one customer (Crestline Partners), published to Tableau Cloud. The capacity forecast rows stand in for Kyndryl’s planning model.']
+    ]
+  })),
+  F('holiday', 'core', null, (p) => ({
+    title: 'Holiday capacity: 10 more virtual servers',
+    where: 'Home → What needs attention',
+    do: 'Point at the forecast chart: actual in black, forecast in Kyndryl red, peaking at ~94% on Dec 21 against the 75% headroom target (last year hit 92%). Then the four ways to act: Explore in Tableau Pulse · Open the capacity dashboard · Ask the assistant · Request 10 servers from Kyndryl (prefilled with the forecast). Share to Slack / Teams sends it to the team.',
+    say: 'Kyndryl saw the peak coming three weeks out — and the customer can approve the fix in one click.',
+    money: 'Proactive capacity is the managed-services value story: the outage that didn’t happen, and a change request with the data attached.',
+    beats: [
+      ['What’s happening', `“Availability is above SLA, spend is on budget — but ${p.first}’s holiday demand is coming.”`],
+      ['What needs attention', '“The forecast puts Hybrid Cloud Compute at 94% on December 21st. Last year it hit 92% and checkout slowed. Fifty servers keep it under 75% — that’s ten more.”'],
+      ['What you can do next', '“Explore it in Pulse, open the dashboard, ask the assistant — or send the request to Kyndryl with the numbers already in it.”']
+    ],
+    tech: ['vds', 'pulse', 'rls', 'portal'],
+    ask: [
+      ['How is “10 servers” calculated?', 'Virtual Servers Required = provisioned servers × forecast utilization ÷ 75% headroom target, rounded up: 40 × 93.75% ÷ 75% = 50 at the Dec 21 peak, so 10 more. It’s a field in the data source, so the dashboard, the Pulse metric and this card agree.'],
+      ['Is the request real?', 'In the demo it’s logged on the server with a reference number (or shared to Slack / Teams). In production it would open a change in Kyndryl’s ITSM tool.']
+    ]
+  })),
+  F('aiUsage', 'core', null, (p) => ({
+    title: 'AI usage & spend: snapshots become history',
+    where: 'Home → AI spend alert → See AI usage & spend',
+    do: 'From the AI spend alert (26% over budget in November), open AI Usage & Spend. Left: today’s snapshot — what each MuleSoft connector reported for one day. Right: the same data as 23 months of history in Tableau. Then compare providers (cost per 1M tokens), see the app driving the increase (Customer Service Copilot on Claude Sonnet), and scroll to the embedded Tableau dashboard. Ask Kyndryl for a spend review.',
+    say: 'MuleSoft gets the usage out of every AI provider, every day. Tableau turns those snapshots into the trend, the comparison and the budget conversation.',
+    money: 'AI spend governance as a Premium executive view — and a Kyndryl advisory conversation about model routing.',
+    tech: ['mule', 'vds', 'embed', 'pulse', 'rls'],
+    ask: [
+      ['Can’t MuleSoft show trends itself?', 'MuleSoft can report on the data it moves — no argument. The point is where the history lives and who analyzes it: in Tableau it sits next to the infrastructure data, under the same security, with Pulse watching it and the executive dashboards on top.'],
+      ['Are the connectors live?', 'No — sample data shaped like MuleSoft-collected usage (provider, model, application, business unit, tokens, requests, cost per day). No prompts or responses are collected.'],
+      ['Which models?', 'OpenAI GPT-5.2 and GPT-5 mini, Anthropic Claude Opus / Sonnet / Haiku 5.5, Google Gemini 3 Pro / Flash. Prices are illustrative demo rates.']
+    ]
+  }), onlyAi),
   // ── AI ──────────────────────────────────────────────────────────────────
   F('attention', 'ai', 'Needs attention', () => ({
     title: 'Needs attention',
@@ -97,18 +136,18 @@ const FEATURES = [
   F('attentionAct', 'ai', 'Act on an off-track metric', () => ({
     title: 'Act on an off-track metric',
     where: 'Home → Needs attention',
-    do: 'On an off-track row, use the icons: Ask the Pulse Agent, Open dashboard, or Contact Apex (prefilled with what Pulse found).',
+    do: 'On an off-track row, use the icons: Ask the Pulse Agent, Open dashboard, or Ask Kyndryl to act (prefilled with what Pulse found).',
     say: 'From “something’s wrong” to the next step in one click.',
-    money: 'Every off-track metric becomes a conversation with Apex — already filled in with the facts.',
+    money: 'Every off-track metric becomes a conversation with Kyndryl — already filled in with the facts.',
     tech: ['pulse'],
-    ask: [['Who wrote the Contact Apex message?', 'The portal, from Pulse’s facts for that metric — no generated text.']]
+    ask: [['Who wrote the message to Kyndryl?', 'The portal, from Pulse’s facts for that metric — no generated text.']]
   })),
   F('goals', 'money', 'Your own metric with a goal (Premium)', (p) => ({
     title: 'Set your own goal in Pulse',
-    where: 'Industry Benchmarks (or Account menu → Alerts & subscriptions)',
-    do: `${p.plan === 'standard' ? 'After upgrading, open' : 'Open'} Industry Benchmarks, click an engagement’s point on the chart → Set a goal, drag to the 75th percentile and click Set goal & follow. A “Your goals” card appears with the live value from Pulse — hover its (i) to show the Pulse REST API calls. (Or: Alerts & subscriptions → Create your own metric, pick any KPI, e.g. Value Realization Rate at 92%.) Then show Needs attention: “Expected” is now ${p.first}’s goal. Clean up with the card’s ✕ or Presenter → Reset demo goals.`,
+    where: 'Peer Benchmarks (or Account menu → Alerts & subscriptions)',
+    do: `${p.plan === 'standard' ? 'After upgrading, open' : 'Open'} Peer Benchmarks, click a service’s point on the chart → Set a goal, drag to the 75th percentile and click Set goal & follow. A “Your goals” card appears with the live value from Pulse — hover its (i) to show the Pulse REST API calls. (Or: Alerts & subscriptions → Create your own metric, pick any KPI, e.g. Service Availability at 99.97%.) Then show Needs attention: “Expected” is now ${p.first}’s goal. Clean up with the card’s ✕ or Presenter → Reset demo goals.`,
     say: 'Set the target once — Pulse tells you every week whether you’re on track to hit it.',
-    money: 'A Premium feature: client-set goals give Apex a standing reason for the next check-in — and a clear way to prove it delivered.',
+    money: 'A Premium feature: customer-set goals give Kyndryl a standing reason for the next service review — and a clear way to prove it delivered.',
     tech: ['pulseApi', 'pulse', 'rls'],
     beats: [
       ['The ask', `“${p.first} doesn’t just want to see the number — they want a target, and to know if they’re on track.”`],
@@ -116,7 +155,7 @@ const FEATURES = [
       ['Under the hood', '“That was the Pulse REST API: the portal built a new metric definition straight from the data source, scoped it to this client, saved the goal and followed it — no analyst, no new dashboard.”']
     ],
     ask: [
-      ['What just happened in Tableau?', 'Four Pulse REST API calls, as the user: POST /pulse/definitions (a new metric definition from the data source field, scoped to this client and engagement), POST /pulse/metrics:getOrCreate (their metric), PATCH /pulse/metrics/{id} (the goal) and POST /pulse/subscriptions (the follow). The card value is POST /pulse/insights/ban.'],
+      ['What just happened in Tableau?', 'Four Pulse REST API calls, as the user: POST /pulse/definitions (a new metric definition from the data source field, scoped to this client and service), POST /pulse/metrics:getOrCreate (their metric), PATCH /pulse/metrics/{id} (the goal) and POST /pulse/subscriptions (the follow). The card value is POST /pulse/insights/ban.'],
       ['Does it depend on metrics someone already built in Pulse?', 'No — it’s created from the published data source itself, so any KPI on the data source can become a client’s goal.'],
       ['Does the goal affect other clients?', 'No — the definition and metric are this client’s own, and other clients never see them. Shared metrics are never edited.'],
       ['How do I clean up after a demo?', 'The ✕ on the goal card, Delete in Alerts & subscriptions, or Presenter → Reset demo goals — each deletes only metrics this client created in the portal, in Tableau too.'],
@@ -126,7 +165,7 @@ const FEATURES = [
   F('agent', 'ai', 'Ask the Pulse Agent', (p) => ({
     title: 'Ask the Pulse Agent',
     where: 'Top bar → Pulse Agent',
-    do: 'Ask “What are the Value Realization Rate trends?”, then click a follow-up chip; point at the insight cards and trend chart.',
+    do: 'Ask “How is Hybrid Cloud Compute Utilization trending?”, then click a follow-up chip; point at the insight cards and trend chart. Pick AI usage and ask “What is driving AI Token Spend?”.',
     say: 'Answers in plain language — from the same governed metrics as the dashboard.',
     money: 'Pulse AI is included with Tableau+ and unmetered — no tokens, no usage bill, however many questions clients ask.',
     tech: ['pulse', 'rls'],
@@ -139,14 +178,14 @@ const FEATURES = [
   F('mcpAgent', 'ai', 'Data Agent (Tableau MCP)', (p) => ({
     title: 'Data, agents and workflows over MCP',
     where: 'Chat bubble, bottom-right of every page',
-    do: 'Open the chat bubble and use the suggested questions in order: (1) “Which service line delivered the most business value?” — data over MCP. (2) “How is my Engagement Health trending?” — the Data Agent calls Tableau Pulse’s own AI agent over MCP. (3) “Which engagement is most off track?” — it proposes a next step; click it to schedule a review with Apex. Expand the tool calls: each is tagged Data, Agent or Workflow. Then click Share to send the whole conversation to the client’s Slack channel (or preview it in Teams). Switch client and ask again: different numbers.',
+    do: 'Open the chat bubble (or Ask the assistant on the holiday card) and use the suggested questions: (1) “Which service had the highest capacity utilization last month?” — data over MCP. (2) “How is my Hybrid Cloud Compute Utilization trending?” — the Data Agent calls Tableau Pulse’s own AI agent over MCP. (3) “Which application is driving our AI token spend?” — it proposes a next step; click it to send the request to Kyndryl. Expand the tool calls: each is tagged Data, Agent or Workflow. Then click Share to send the whole conversation to the client’s Slack channel (or preview it in Teams). Switch client and ask again: different numbers.',
     say: 'Any AI agent gets governed Tableau data, Tableau’s own agents, and a path to action — all with each client’s security intact.',
     money: 'Ask-anything AI as a premium portal feature, without copying client data into an AI platform.',
     tech: ['mcp', 'vds', 'pulse', 'rls'],
     ask: [
       ['What is MCP?', 'Model Context Protocol: the open standard for giving AI agents tools. Tableau’s MCP server exposes data tools (metadata, VizQL queries, view images, search) and Pulse’s AI agent.'],
       ['Agent to agent?', 'Yes — for “why” questions the Data Agent calls generate-pulse-insight-brief, Tableau Pulse’s agent, over MCP, and cites the drivers Pulse found.'],
-      ['Are the workflows over MCP?', 'The agent proposes the action; the portal runs it when the user clicks (contact Apex, a Tableau subscription via REST, or the dashboard filtered). Tableau MCP also has write tools (run flows, extract refresh tasks, publish) — not enabled on this read-only server.'],
+      ['Are the workflows over MCP?', 'The agent proposes the action; the portal runs it when the user clicks (ask Kyndryl to act, a Tableau subscription via REST, or the dashboard filtered). Tableau MCP also has write tools (run flows, extract refresh tasks, publish) — not enabled on this read-only server.'],
       ['Whose data can it see?', `Only ${p.first}’s. The portal passes ${p.first}’s own Tableau session to the MCP server (passthrough auth), so every call runs as ${p.first}. Search results are also limited to ${p.first}’s dashboards and data sources.`],
       ['Which LLM?', 'Any — this demo uses OpenAI. Unlike Pulse AI, it’s metered by the model provider.'],
       ['Can it change anything?', 'Not in Tableau — read-only tools only, and 3 questions per chat.']
@@ -170,12 +209,12 @@ const FEATURES = [
   })),
   F('explain', 'ai', 'Explain this', (p) => ({
     title: 'Explain this',
-    where: p.transport ? 'Transportation (or Value Intelligence)' : 'Value Intelligence',
+    where: p.transport ? 'Transportation (or Infrastructure)' : 'Infrastructure or AI Usage & Spend',
     do: p.transport
       ? 'Select a few lanes or carriers → Explain this → click a follow-up to act.'
-      : 'Select a few engagements on a chart → Explain this → click a follow-up to act.',
+      : 'Select a few services on a chart (e.g. Hybrid Cloud Compute on the capacity forecast) → Explain this → click a follow-up to act.',
     say: 'See something on a dashboard? Get the why — and act on it — without leaving the page.',
-    money: 'Every explanation ends in a next step — Continue in the Pulse Agent, or a conversation with Apex.',
+    money: 'Every explanation ends in a next step — Continue in the Pulse Agent, or a request to Kyndryl.',
     tech: ['pulse', 'embed'],
     ask: [['What did it just do?', 'Asked Pulse about the selected marks using only the Pulse metrics the user follows on that dashboard’s data source, and showed the answer beside the dashboard.']]
   })),
@@ -193,7 +232,7 @@ const FEATURES = [
     where: 'Dashboard header → Data Details',
     do: 'Open Data Details: workbook, owner and view count, data source (Live/Extract, certified), lineage, then the fields used in this view. Expand a calculated field to show its formula; search the fields.',
     say: 'Every number is traceable: which data, which fields, how it’s calculated, who owns it.',
-    money: 'A self-service catalog clients can browse without asking Apex what a field means.',
+    money: 'A self-service catalog customers can browse without asking Kyndryl what a field means.',
     tech: ['embed', 'meta', 'rest'],
     ask: [
       ['Where does this come from?', 'Two halves, merged: the Embedding API (the view’s data sources and fields, in the browser) and the Metadata API + REST API (lineage, descriptions, formulas, certification, warnings), queried on the server as the signed-in user.'],
@@ -201,55 +240,55 @@ const FEATURES = [
       ['Where do the plain-language definitions come from?', 'Field descriptions set on the published data source in Tableau. They appear here, in Tableau and in Pulse automatically.']
     ]
   })),
-  F('vi', 'bi', 'Value Intelligence dashboard', (p) => ({
-    title: 'Share live proof of value',
-    where: 'Value Intelligence',
-    do: `Open Value Intelligence. Point out: ${p.focus}`,
-    say: 'Show your clients the measurable value of your services every time they log in.',
-    money: 'Proof of value at every login is what wins renewals and expansions.',
+  F('vi', 'bi', 'Infrastructure dashboard', (p) => ({
+    title: 'The infrastructure dashboard',
+    where: 'Infrastructure',
+    do: `Open Infrastructure. Point out: ${p.focus}`,
+    say: 'The same governed numbers as the briefing — now explorable: forecast, availability, mainframe, spend, peers.',
+    money: 'Shared, trusted visibility is what wins renewals and expansions.',
     tech: ['embed', 'pulse', 'rls'],
-    ask: [['Where do the KPI tiles come from?', 'Tableau Pulse metrics on the published data source — one governed definition each, so tiles, charts, the Pulse Agent and feeds agree.']]
+    ask: [['Where do the charts come from?', 'One published data source, “Kyndryl - Infrastructure Operations”. The Pulse metrics, the home briefing and the feeds use it too, so they agree.']]
   })),
   F('early', 'bi', 'Early-stage notice', () => ({
     title: 'Honest about early data',
-    where: 'Value Intelligence',
+    where: 'Infrastructure',
     do: 'Point to the early-stage notice: about four months of history, so no year-over-year comparisons yet.',
     say: 'The portal never overstates what the data can show.',
     tech: ['portal'],
     ask: [['When does it go away?', 'Automatically once the client has more than six months of history.']]
-  }), (p) => (p.id === 'jordan' ? null : 'Jordan only')),
+  }), () => 'Not in the Kyndryl demo'),
   F('filters', 'bi', 'Filter bar', () => ({
     title: 'Filter the dashboard',
-    where: 'Value Intelligence',
-    do: 'Use the Service Line and Engagement Type filters; Reset clears them. The URL keeps the filters.',
+    where: 'Infrastructure',
+    do: 'Use the Service Tower and Service filters; Reset clears them. The URL keeps the filters.',
     say: 'Your filters, your brand — Tableau underneath.',
     tech: ['embed', 'rls'],
     ask: [['Are those filters Tableau’s?', 'Yes — the portal drives the dashboard’s own Tableau filters through the Embedding API, and only lists values the user is allowed to see.']]
   })),
-  F('scorecard', 'bi', 'Engagement scorecard', () => ({
-    title: 'Engagement scorecard',
-    where: 'Value Intelligence',
-    do: 'Click a scorecard row — the dashboard filters to that engagement.',
+  F('scorecard', 'bi', 'Service scorecard', () => ({
+    title: 'Service scorecard',
+    where: 'Infrastructure',
+    do: 'Click a scorecard row — the dashboard filters to that service.',
     say: 'A portal table built from the dashboard’s own data.',
     tech: ['embed'],
     ask: [['Is it a separate query?', 'No — it reads the summary data Tableau already computed for the dashboard, so it can’t disagree with the charts.']]
   })),
-  F('engagements', 'bi', 'Your engagements → dashboard', () => ({
-    title: 'Jump to an engagement',
-    where: 'Value Intelligence → Your engagements',
-    do: 'Click an engagement card — the dashboard scrolls up, filtered to it.',
+  F('engagements', 'bi', 'Managed services → dashboard', () => ({
+    title: 'Jump to a service',
+    where: 'Infrastructure → Services Kyndryl manages for you',
+    do: 'Click a service card — the dashboard scrolls up, filtered to it.',
     say: 'From the list to the numbers in one click.',
     tech: ['embed'],
-    ask: [['Where do the cards come from?', 'The client’s engagement list, limited to what the user is allowed to see.']]
+    ask: [['Where do the cards come from?', 'The customer’s managed-service list, limited to what the user is allowed to see.']]
   })),
-  F('contextNav', 'bi', 'Explore Transportation from a selection', () => ({
-    title: 'From value to the engagement behind it',
-    where: 'Value Intelligence → Transportation',
-    do: 'Select Supply Chain Optimization on a chart and follow Explore Transportation.',
-    say: 'Connect high-level outcomes to the initiatives driving them.',
+  F('contextNav', 'bi', 'Explore AI usage from a selection', () => ({
+    title: 'From a service to the AI spend behind it',
+    where: 'Infrastructure → AI Usage & Spend',
+    do: 'Select AI Platform Services on a chart and follow Explore AI token usage & spend.',
+    say: 'From the platform Kyndryl runs to what the models on it cost.',
     tech: ['embed', 'portal'],
-    ask: [['Why only for some clients?', 'The link only appears if the client’s subscription includes the Transportation page — checked on the server.']]
-  }), onlyElena),
+    ask: [['Why only for some customers?', 'The link only appears if the customer’s subscription includes the AI usage page — checked on the server.']]
+  }), onlyAi),
   F('transportFilters', 'bi', 'Transportation filters', () => ({
     title: 'Investigate the savings',
     where: 'Transportation',
@@ -257,7 +296,7 @@ const FEATURES = [
     say: 'Don’t just report value — let clients explore how it was created.',
     money: 'Savings the client can verify justify extending the program — and its fees.',
     tech: ['embed', 'rls'],
-    ask: [['Do these reconcile with Value Intelligence?', 'Not automatically — they are separate data sources in this demo. Don’t claim they reconcile.']]
+    ask: [['Do these reconcile with the Infrastructure dashboard?', 'Not automatically — they are separate data sources in this demo. Don’t claim they reconcile.']]
   }), onlyElena),
   F('drill', 'bi', 'Invoice drill-down & search', () => ({
     title: 'See the transactions',
@@ -296,25 +335,25 @@ const FEATURES = [
     where: 'Dashboard header → Subscribe',
     do: 'Schedule the dashboard by email (weekly, PDF).',
     say: 'The dashboard comes to them.',
-    money: 'A weekly email keeps Apex’s value in front of the client.',
+    money: 'A weekly email keeps Kyndryl’s service in front of the customer.',
     tech: ['rest', 'rls'],
     ask: [['Will the email show other clients’ data?', 'No — Tableau renders each email as that user.']]
   })),
   F('actions', 'bi', 'Act on a selection (Slack, schedule, download)', () => ({
     title: 'Act on what you see',
     where: 'Any dashboard',
-    do: 'Select marks: Share to Slack / Teams, Schedule with Apex, or Download rows.',
+    do: 'Select marks: Share to Slack / Teams, Ask Kyndryl to act, or Download rows.',
     say: 'Every insight leads somewhere — to a person, a meeting or a spreadsheet.',
-    money: 'Schedule with Apex turns a chart into a meeting request with the data attached.',
+    money: 'Ask Kyndryl to act turns a chart into a change request with the data attached.',
     tech: ['embed'],
-    ask: [['Is Slack connected?', 'Not in this demo — the post is shown and logged, not sent.']]
+    ask: [['Is Slack connected?', 'When the server has a Slack bot token, yes — the post goes to the customer’s channel or a DM. Teams is a mocked preview.']]
   })),
   F('reports', 'bi', 'Reports library & favorites', () => ({
     title: 'Reports library',
     where: 'Reports',
     do: 'Show every report the client can open; star one; open it.',
-    say: 'New reports appear as soon as Apex publishes them.',
-    money: 'Every new report Apex publishes adds value to the subscription — with no portal release.',
+    say: 'New reports appear as soon as Kyndryl publishes them.',
+    money: 'Every new report Kyndryl publishes adds value to the subscription — with no portal release.',
     tech: ['rest', 'embed'],
     ask: [['Where do favorites live?', 'In Tableau — so they follow the user into Tableau too.']]
   })),
@@ -341,13 +380,13 @@ const FEATURES = [
     do: 'Show how each KPI is defined.',
     say: 'Everyone reads the numbers the same way.',
     tech: ['portal'],
-    ask: [['Who maintains these?', 'Apex — they mirror the governed definitions in the published data source.']]
+    ask: [['Who maintains these?', 'Kyndryl — they mirror the governed definitions in the published data source.']]
   })),
   // ── Data monetization ───────────────────────────────────────────────────
   F('lock', 'money', 'Locked Premium tile', () => ({
     title: 'The Premium moment',
-    where: 'Value Intelligence',
-    do: 'Scroll to the blurred benchmarks tile: “Unlock Industry Benchmarks — $5/month”. Click What’s included.',
+    where: 'Infrastructure',
+    do: 'Scroll to the blurred benchmarks tile: “Unlock Peer Benchmarks — $5/month”. Click What’s included.',
     say: 'Clients see what they’re missing — right where they work.',
     money: 'The upsell lives inside the product, not in a sales email.',
     tech: ['portal', 'embed'],
@@ -356,18 +395,18 @@ const FEATURES = [
   F('upgrade', 'money', 'Live upgrade to Premium', () => ({
     title: 'Upgrade to Premium — live',
     where: 'What’s included → Confirm upgrade',
-    do: 'Confirm upgrade: the tile unlocks, the badge turns Premium and Industry Benchmarks opens.',
+    do: 'Confirm upgrade: the tile unlocks, the badge turns Premium and Peer Benchmarks opens.',
     say: 'Clients upgrade themselves, right inside the experience.',
     money: 'A Standard client becomes Premium in one click ($5/month in this demo): benchmarks, their own Pulse goals and build-your-own reports. Resets when you sign out.',
     tech: ['portal', 'jwt'],
     ask: [['What changed when they upgraded?', 'The session became Premium on the server; the next Tableau token carries subscription tier = Premium. Sign out to reset.']]
   }), onlyStandard),
-  F('benchmarks', 'money', 'Industry Benchmarks page', (p) => ({
-    title: 'Industry Benchmarks',
-    where: 'Industry Benchmarks',
-    do: `${p.plan === 'standard' ? 'After upgrading, open' : 'Open'} Industry Benchmarks: the percentile gauge, the trend over time and where each engagement stands. Click an engagement’s point → Explain this, Schedule with Apex, or Set a goal (creates the client’s own Pulse metric through the Pulse REST API — see “Your own metric with a goal”).`,
-    say: 'Your dashboard tells you how you did against your plan. Benchmarks tell you how you did against everyone like you.',
-    money: 'Peer comparison only Apex can provide — sold as a Premium tier.',
+  F('benchmarks', 'money', 'Peer Benchmarks page', (p) => ({
+    title: 'Peer Infrastructure Benchmarks',
+    where: 'Peer Benchmarks',
+    do: `${p.plan === 'standard' ? 'After upgrading, open' : 'Open'} Peer Benchmarks: the percentile gauge, the trend over time and where each service stands. Click a service’s point → Explain this, Ask Kyndryl to act, or Set a goal (creates the client’s own Pulse metric through the Pulse REST API — see “Your own metric with a goal”).`,
+    say: 'Your dashboard tells you how you did against your SLA. Benchmarks tell you how you did against environments like yours.',
+    money: 'Peer comparison only Kyndryl can provide across the estates it runs — sold as a Premium tier.',
     tech: ['vds', 'pulseApi', 'rls', 'portal'],
     beats: benchmarkBeats(p),
     ask: benchmarkAsk
@@ -394,24 +433,24 @@ const FEATURES = [
     ]
   })),
   F('customize', 'money', 'Customize a template', (p) => ({
-    title: 'Customize an Apex template',
+    title: 'Customize a Kyndryl template',
     where: 'Dashboard header → Customize',
-    do: 'On Value Intelligence, click Customize: the same dashboard opens in the Tableau editor. Add a field to a chart or a new sheet, then File → Save As to keep your own version. Close with Tableau’s ✕.',
-    say: 'Start from what Apex built, make it yours — without asking Apex.',
+    do: 'On Infrastructure, click Customize: the same dashboard opens in the Tableau editor. Add a field to a chart or a new sheet, then File → Save As to keep your own version. Close with Tableau’s ✕.',
+    say: 'Start from what Kyndryl built, make it yours — without opening a ticket.',
     money: 'Templates for everyone; customization as a Premium feature.',
     tech: ['author', 'rls'],
     ask: [
-      ['Does it change the template for everyone?', 'No — Save As writes the client’s own copy; the Apex template stays as published.'],
+      ['Does it change the template for everyone?', 'No — Save As writes the customer’s own copy; the Kyndryl template stays as published.'],
       ['Can they see other clients’ data while editing?', `No — the editor’s token carries ${p.first}’s user attributes, so the same row-level security applies.`],
       ['Where does the copy go?', 'Into a Tableau project the user is allowed to publish to; it then appears in Reports like any other view they can see.']
     ]
   }), onlyPremium),
-  F('contact', 'money', 'Contact your account manager', () => ({
-    title: 'Talk to Apex',
-    where: 'Contact Apex',
-    do: 'Open Contact Apex: the client’s account manager, with a topic and message.',
-    say: 'Your Apex team is one click away.',
-    money: 'Every insight in the portal can start a paid conversation.',
+  F('contact', 'money', 'Contact your Kyndryl team', () => ({
+    title: 'Talk to Kyndryl',
+    where: 'Contact Kyndryl',
+    do: 'Open Contact Kyndryl: the customer’s client partner, with a topic (Capacity request, Request a change, AI usage & spend…) and message.',
+    say: 'Your Kyndryl team is one click away.',
+    money: 'Every insight in the portal can start a change request or an advisory conversation.',
     tech: ['portal'],
     ask: [['Is this sent anywhere?', 'In the demo it’s logged on the server with a reference number.']]
   })),
@@ -419,11 +458,11 @@ const FEATURES = [
     title: 'See how clients use the portal',
     where: 'Account menu → Activity log',
     do: 'Open the Activity log: sign-ins, exports, shares, upgrades and Pulse Agent / Data Agent questions.',
-    say: 'Apex sees which clients engage — and which need a call.',
+    say: 'Kyndryl sees which customers engage — and which need a call.',
     money: 'Usage signals show who to upsell and who is at risk of churning.',
     tech: ['portal'],
     ask: [['Is this Tableau data?', 'No — the portal’s own log. Tableau-side usage is in Tableau Cloud’s Admin Insights.']]
-  }), (p) => (p.id === 'alex' ? null : 'Alex only')),
+  }), () => 'Demo owner only (hidden from sign-in)'),
   // ── In every script ─────────────────────────────────────────────────────
   F('info', 'core', null, () => ({
     title: 'Why Tableau, on every surface',
@@ -438,13 +477,13 @@ const FEATURES = [
     where: 'Sign-in page (or ⌥1–⌥9)',
     do:
       p.role === 'exec'
-        ? 'Switch to Sam Patel (Northstar, Operations only) or Alex Morgan (two clients): same dashboards, different data.'
-        : `Point out what ${p.first} can’t see, then switch to ${p.role === 'lead' ? 'Dana Whitfield — same company, every service line' : p.role === 'owner' ? 'Priya Raman — same company, every engagement' : 'Priya Raman — one of the two clients, on her own'}.`,
-    say: 'One application, many clients — each sees only their own data.',
-    money: 'Every new client is new revenue on the same app — not a new build.',
+        ? 'Switch to Maya Chen (cloud infrastructure manager): same dashboards and briefing, but only her four services — no mainframe, network or security.'
+        : `Point out what ${p.first} can’t see (mainframe, network, security), then switch to Priya Raman — same company, every service tower.`,
+    say: 'One portal, every role — the CIO and the practitioner each see exactly their scope.',
+    money: 'Every new Kyndryl customer is a configuration change on the same app — not a new build.',
     tech: ['rls', 'jwt'],
     ask: [
-      ['How is each client isolated?', 'Each user’s JWT carries client name, service line and engagement type; filters on the published data source apply them everywhere.'],
+      ['How is each client isolated?', 'Each user’s JWT carries client name, service tower and service; filters on the published data sources apply them everywhere — dashboards, Pulse, the briefing and feeds.'],
       ['How do you add a new client?', 'Add the users with their attributes to the portal’s user store and create them in Tableau. No new dashboards.']
     ]
   }))
@@ -452,17 +491,17 @@ const FEATURES = [
 
 function benchmarkBeats(p) {
   return [
-    ['Against the plan', `“${p.first}’s dashboard shows results against plan. Useful — but is that good, or is everyone in the industry doing better?”`],
-    ['Against peers', '“Benchmarks answer that: the percentile is the share of comparable, anonymized companies they outperform. Read the headline — 30th means behind 70 of every 100.”'],
-    ['Why it matters', `“Now ${p.first} knows which engagement to fix first, and what to tell the CFO.”`],
-    ['Where Apex comes in', '“Only Apex can show what the top performers do differently — that’s the next engagement.”']
+    ['Against the SLA', `“${p.first}’s dashboard shows results against SLA. Useful — but is that good, or do environments like theirs do better?”`],
+    ['Against peers', '“Benchmarks answer that: the percentile is the share of comparable, anonymized Kyndryl-managed environments they outperform. Read the headline — 30th means behind 70 of every 100.”'],
+    ['Why it matters', `“Now ${p.first} knows which service to invest in first, and what to tell the CFO.”`],
+    ['Where Kyndryl comes in', '“Only Kyndryl can show what the top performers do differently — that’s the next modernization project.”']
   ];
 }
 const benchmarkAsk = [
-  ['What does “where you stand among peers” mean?', 'Apex compares this client’s engagement results with anonymized companies in the same industry. 70th percentile = better results than 70 out of 100 peers; 50th is the median.'],
-  ['Why would the client care?', 'Hitting their own target doesn’t mean the result is good — 89% value realization sounds fine unless peers get 95%. Benchmarks justify the spend to the CFO and show where the next dollar pays off most.'],
-  ['Is the Benchmarks page a Tableau dashboard?', 'No — Apex’s own design (d3), fed by the same governed data source through VizQL Data Service, queried as the user.'],
-  ['What does Set a goal do in Tableau?', 'It calls the Pulse REST API as the user: creates a new metric definition from the Benchmark Percentile field, scoped to this client and engagement; creates their metric; saves the goal; and follows it. The “Your goals” card shows Pulse’s live value.']
+  ['What does “where you stand among peers” mean?', 'Kyndryl compares each service with anonymized environments it manages in the same industry. 70th percentile = better results than 70 out of 100 peers; 50th is the median.'],
+  ['Why would the customer care?', 'Hitting SLA doesn’t mean the result is good — 99.95% sounds fine unless peers run at 99.99%. Benchmarks justify the spend to the CFO and show where the next dollar pays off most.'],
+  ['Is the Benchmarks page a Tableau dashboard?', 'No — Kyndryl’s own design (d3), fed by the same governed data source through VizQL Data Service, queried as the user.'],
+  ['What does Set a goal do in Tableau?', 'It calls the Pulse REST API as the user: creates a new metric definition from the Benchmark Percentile field, scoped to this client and service; creates their metric; saves the goal; and follows it. The “Your goals” card shows Pulse’s live value.']
 ];
 
 // Plain-English: what the audience will see — for presenters who have never seen the portal.
@@ -470,46 +509,49 @@ const ABOUT = {
   "signin": "Pick a person — you’re in. No password, no Tableau login.",
   "hood": "The secure token behind the sign-in.",
   "attention": "Pulse flags the metrics going the wrong way.",
-  "attentionAct": "One click to ask why, open the dashboard or email Apex.",
+  "attentionAct": "One click to ask why, open the dashboard or ask Kyndryl to act.",
+  "briefing": "Home: what’s happening, what needs attention, what to do next.",
+  "holiday": "The holiday forecast: 10 more virtual servers, and four ways to act.",
+  "aiUsage": "MuleSoft-collected AI token snapshots become history in Tableau.",
   "goals": "Premium: the client sets a goal on any KPI — the portal creates a real Pulse metric for them through the Pulse REST API, sets the goal and follows it.",
   "agent": "Pulse Agent: ask in plain English, answered from the client’s Pulse metrics.",
   "mcpAgent": "Data Agent (chat bubble): data, Pulse’s agent and next-step actions, all over MCP, as the user.",
-  "agentSource": "Choose which metrics the Pulse Agent uses (Elena has two sets).",
+  "agentSource": "Choose which metrics the Pulse Agent uses.",
   "selectionAgent": "Select data on a chart, ask the Pulse Agent about it.",
   "explain": "Select a data point in a dashboard → Pulse explains it.",
   "tableauAgent": "Tableau’s AI inside the dashboard (needs a license).",
-  "vi": "The value Apex has delivered to this client.",
+  "vi": "Capacity forecast, availability, mainframe, spend and peers in one dashboard.",
   "dataDetails": "A catalog of the data behind the dashboard: sources, lineage, field definitions.",
   "early": "Banner for a brand-new client with little history.",
   "filters": "Dropdowns that filter every chart at once.",
-  "scorecard": "Engagement summary table; click a row to filter.",
-  "engagements": "Click an engagement to jump to it on the dashboard.",
-  "contextNav": "Click Supply Chain → open the Transportation dashboard.",
+  "scorecard": "Service summary table; click a row to filter.",
+  "engagements": "Click a service to jump to it on the dashboard.",
+  "contextNav": "Click AI Platform Services → open AI Usage & Spend.",
   "transportFilters": "Freight cost and savings, filtered by carrier or initiative.",
   "drill": "Click a bar to see the invoices behind it.",
   "views": "Save filters as a view that opens by default.",
   "export": "PDF, PowerPoint, image or the data.",
   "share": "A secure link and QR code to this exact view.",
   "subscribe": "Email the dashboard on a schedule.",
-  "actions": "Select data → Slack, meeting with Apex, or download.",
+  "actions": "Select data → Slack / Teams, ask Kyndryl to act, or download.",
   "reports": "Every report the client can open, with favorites.",
   "feeds": "Live data in Google Sheets or Excel.",
   "alerts": "Manage email subscriptions and followed metrics.",
   "help": "What each KPI means.",
   "lock": "Premium chart blurred: “Unlock — $5/month”.",
   "upgrade": "Upgrade on the spot; the blur lifts. Sign out to reset.",
-  "benchmarks": "How the client compares with similar companies.",
+  "benchmarks": "How each service compares with similar Kyndryl-managed environments.",
   "build": "Clients build their own charts in Tableau.",
-  "customize": "Premium: open an Apex dashboard in the editor and save your own version.",
+  "customize": "Premium: open a Kyndryl dashboard in the editor and save your own version.",
   "refresh": "Refresh the dashboard’s data now, not on a schedule.",
-  "contact": "Message the client’s Apex account manager.",
-  "activity": "Apex sees what clients do in the portal.",
+  "contact": "Message the customer’s Kyndryl client partner.",
+  "activity": "Kyndryl sees what customers do in the portal.",
   "info": "Blue (i) icons: where the data comes from, why Tableau.",
   "security": "Switch users: same dashboards, different data."
 };
 const OPTIONAL = FEATURES.filter((f) => f.group !== 'core');
 // The core story, used until the presenter picks their own.
-const RECOMMENDED = ['attention', 'attentionAct', 'goals', 'agent', 'mcpAgent', 'agentSource', 'selectionAgent', 'explain', 'vi', 'filters', 'scorecard', 'contextNav', 'dataDetails', 'refresh', 'transportFilters', 'drill', 'actions', 'lock', 'upgrade', 'benchmarks', 'build', 'customize'];
+const RECOMMENDED = ['attention', 'attentionAct', 'agent', 'mcpAgent', 'agentSource', 'explain', 'vi', 'filters', 'scorecard', 'contextNav', 'dataDetails', 'actions', 'subscribe', 'benchmarks', 'goals', 'customize', 'contact'];
 
 const Chip = ({ k }) => (
   <span className="tech-chip" style={{ '--c': TECH[k].color }} title={TECH[k].note}>
@@ -561,11 +603,11 @@ export default function DemoGuide() {
         <main className="container guide">
           <section className="guide-hero">
             <div className="kicker">Presenter guide</div>
-            <h1>Share live proof of value — and get paid for it</h1>
-            <p className="lead">A step-by-step script for demoing the Apex client portal — even if you’ve never seen it.</p>
+            <h1>Proactive, shared visibility into the environment Kyndryl runs</h1>
+            <p className="lead">A step-by-step script for demoing the Kyndryl client portal (Crestline Partners) — holiday capacity planning first, AI usage &amp; spend second.</p>
             <ol className="guide-how">
               <li>
-                <b>Pick a person.</b> Each one is a different client with different data and plan.
+                <b>Pick a person.</b> Priya (CIO) sees everything; Maya (practitioner) sees only her services.
               </li>
               <li>
                 <b>Tick what you want to show.</b> Each option says what the audience will see.
@@ -735,15 +777,15 @@ export default function DemoGuide() {
           </details>
 
           <section className="guide-close">
-            <h2>Turn services delivered into value demonstrated.</h2>
+            <h2>See it coming. Act on it together.</h2>
             <div className="close-grid">
               <div>
-                <b>For Apex</b>
-                <span>A new revenue line — premium analytics and advisory upsell — plus stronger renewals.</span>
+                <b>For Kyndryl</b>
+                <span>Proactive service customers can see — plus Premium insights, AI spend governance and advisory upsell.</span>
               </div>
               <div>
-                <b>For their clients</b>
-                <span>ROI they can see, explore and verify, down to the transaction.</span>
+                <b>For the CIO, CFO and practitioners</b>
+                <span>One briefing: what’s happening, what needs attention, and a one-click path to action.</span>
               </div>
               <div>
                 <b>For Tableau</b>

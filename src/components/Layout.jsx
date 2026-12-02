@@ -59,14 +59,14 @@ function Footer({ clientName }) {
     <div className="container">
       <footer className="footer">
         <span>
-          © {new Date().getFullYear()} Apex Consulting · Client portal for{" "}
+          © {new Date().getFullYear()} Kyndryl · Client portal for{" "}
           {clientName}
         </span>
         <nav className="footer-links" aria-label="Footer">
           <Link to="/help">Help &amp; KPI definitions</Link>
           <Link to="/privacy">Data &amp; privacy</Link>
           <button className="link-btn" onClick={() => contact()}>
-            Contact your Apex team
+            Contact your Kyndryl team
           </button>
         </nav>
       </footer>

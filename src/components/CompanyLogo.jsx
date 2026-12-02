@@ -43,6 +43,10 @@ const MARKS = {
 };
 
 export default function CompanyLogo({ tenantId, color, size = 40 }) {
+  // Kyndryl demo: Crestline Partners is a Kyndryl-managed customer — show the Kyndryl icon.
+  if (tenantId === 'crestline') {
+    return <img className="co-logo" src="/img/kyndryl/kyndryl-icon.jpg" width={size} height={size} alt="" style={{ borderRadius: 11, border: '1px solid #eee' }} />;
+  }
   return (
     <svg className="co-logo" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" style={{ color }}>
       <rect width="40" height="40" rx="11" fill={color} />

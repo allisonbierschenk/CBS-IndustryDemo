@@ -12,10 +12,10 @@ import Icon from './Icon.jsx';
 
 // What Premium adds, framed as the value to the client.
 const included = (t) => [
-  ['star', 'Know where you stand', `Your percentile against anonymized ${t.industry.toLowerCase()} peers — for every engagement, and how it’s trending.`],
-  ['target', 'Know where to invest next', 'See which engagements are furthest from the top quartile, so effort goes where it pays off most.'],
+  ['star', 'Know where you stand', `Your percentile against anonymized ${t.industry.toLowerCase()} peers — for every managed service, and how it’s trending.`],
+  ['target', 'Know where to invest next', 'See which services are furthest from the top quartile, so effort goes where it pays off most.'],
   ['target', 'Set your own goals', 'Create your own metrics with a target — we track your progress and flag when you’re off track.'],
-  ['calendar', 'Turn gaps into a plan', 'Benchmark reviews with your Apex team to agree what to change, and by when.'],
+  ['calendar', 'Turn gaps into a plan', 'Benchmark reviews with your Kyndryl team to agree what to change, and by when.'],
   ['chart', 'Answer your own questions', 'Build your own reports in Tableau on the same governed data, with the same security.']
 ];
 
@@ -107,7 +107,7 @@ function UpgradeDialog({ intent, onClose }) {
             </>
           ) : (
             <>
-              <p className="upgrade-pitch">You see the value Apex delivers. Premium shows how it compares — and where to go next.</p>
+              <p className="upgrade-pitch">You see how your environment is running. Premium shows how it compares with peers — and where to go next.</p>
               <ul className="upgrade-list">
                 {included(me.tenant).map(([icon, t, d]) => (
                   <li key={t}>

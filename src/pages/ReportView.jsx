@@ -48,7 +48,7 @@ export default function ReportView() {
         <TableauViz key={viewId} viewKey={`library:${viewId}`} endpoint={`/api/embed/library/${encodeURIComponent(viewId)}`} onFirstInteractive={(e, v) => setViz(v)} />
       </div>
       {/* Explain with Pulse uses the Pulse metrics on the report's data source (Transportation workbook vs Value Intelligence). */}
-      <SelectionActions viz={viz} title={title} pulseSource={/Operational Value/i.test(info?.workbook || '') ? 'Transportation' : 'Value Intelligence'} />
+      <SelectionActions viz={viz} title={title} pulseSource={/AI Token|AI Spend|Tokens|Cost per 1M/i.test(`${info?.name || ''} ${title || ''}`) ? 'AI usage' : 'Infrastructure'} />
     </div>
   );
 }

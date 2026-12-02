@@ -52,8 +52,8 @@ export default function AttentionPanel() {
     <section className="attention" aria-labelledby="att-title">
       <div className="attention-head">
         <div>
-          <div className="kicker">From your metrics</div>
-          <h2 id="att-title">Needs attention</h2>
+          <div className="kicker">From your Tableau Pulse metrics</div>
+          <h2 id="att-title">Pulse: needs attention</h2>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {state.generatedAt && (
@@ -172,7 +172,7 @@ function ActionRow({ title, status, issue, expectation, drivers = [], ask, sourc
             <Icon name="dashboard" />
           </Link>
         )}
-        <button className="att-icon is-dark" onClick={onContact} title="Contact Apex about this" aria-label={`Contact Apex about ${title}`}>
+        <button className="att-icon is-dark" onClick={onContact} title="Ask Kyndryl to act on this" aria-label={`Ask Kyndryl about ${title}`}>
           <Icon name="mail" />
         </button>
       </div>

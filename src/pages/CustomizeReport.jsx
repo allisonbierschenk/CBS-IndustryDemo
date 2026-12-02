@@ -39,7 +39,7 @@ export default function CustomizeReport() {
       <div className="page-head builder-head">
         <div>
           <h1>Customize {title}</h1>
-          <p className="lead">Start from Apex&apos;s template: add a chart, change a measure, rearrange it. Use File → Save As to keep your own version; the template stays as it is.</p>
+          <p className="lead">Start from Kyndryl&apos;s template: add a chart, change a measure, rearrange it. Use File → Save As to keep your own version; the template stays as it is.</p>
         </div>
         <Link className="btn btn-ghost" to={back}>
           <Icon name="arrowLeft" />
