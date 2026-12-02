@@ -51,6 +51,7 @@ export async function selectedValue(event, field) {
 }
 
 const AGG = /^([A-Z]+)\((.*)\)$/; // SUM(Field), AVG(Field), ATTR(Field)…
+const DATE_PART = /^(YEAR|QUARTER|MONTH|WEEK|DAY|MY|MDY|QY|TMN|TQR|TYR|TWK|TDY|WEEKDAY)\((.*)\)$/;
 const plainField = (name) => AGG.exec(name)?.[2] ?? name; // AVG(ROI) → ROI
 
 /**
@@ -66,10 +67,17 @@ export async function selectionSummary(event) {
   const idx = cols.map((n) => table.columns.findIndex((c) => c.fieldName === n));
   const rows = table.data.map((r) => Object.fromEntries(cols.map((n, i) => [plainField(n), r[idx[i]].formattedValue ?? String(r[idx[i]].value)])));
   // Dimensions = text-like columns that aren't aggregations; the first aggregated column is "the measure".
-  const dimCols = cols.filter((n) => !AGG.test(n) || AGG.exec(n)[1] === 'ATTR').map(plainField).filter((n) => !/date|month|year|quarter|week|day/i.test(n));
-  const measureCol = cols.find((n) => AGG.test(n) && AGG.exec(n)[1] !== 'ATTR');
+  // Date parts (MONTH(Adjusted Date), YEAR(Date)…) look like aggregations but are the time axis: they become the
+  // selection's period ("December 2025"), never its measure. Verified 2026-12-02: selecting a month on AI Spend vs
+  // Budget asked Pulse "What is driving Adjusted Date for the selected items?" and got no answer.
+  const isDatePart = (n) => DATE_PART.test(n) || (!AGG.test(n) && /date|month|year|quarter|week|day/i.test(n));
+  const dimCols = cols.filter((n) => !isDatePart(n) && (!AGG.test(n) || AGG.exec(n)[1] === 'ATTR')).map(plainField);
+  const measureCol = cols.find((n) => !isDatePart(n) && AGG.test(n) && AGG.exec(n)[1] !== 'ATTR');
+  const dateCols = cols.filter(isDatePart).map(plainField);
   const dimensions = [...new Set(rows.flatMap((r) => dimCols.map((c) => r[c])).filter(Boolean))].slice(0, 6);
-  return { worksheet, count: rows.length, columns: cols.map(plainField), rows, dimensions, measure: measureCol ? AGG.exec(measureCol)[2] : null };
+  const periods = [...new Set(rows.flatMap((r) => dateCols.map((c) => r[c])).filter(Boolean))];
+  const period = periods.length === 1 ? periods[0] : periods.length > 1 ? `${periods[0]} – ${periods[periods.length - 1]}` : null;
+  return { worksheet, count: rows.length, columns: cols.map(plainField), rows, dimensions, period, measure: measureCol ? AGG.exec(measureCol)[2] : null };
 }
 
 /** Log every freshly minted embed JWT client-side and broadcast it to the "under the hood" panel. */

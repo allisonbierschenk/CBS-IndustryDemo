@@ -16,8 +16,9 @@ const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '
 /** One-line description of the selection, e.g. "Process Optimization, Technology Modernization". */
 export function describeSelection(sel) {
   if (!sel?.count) return '';
-  const subject = sel.dimensions.length ? sel.dimensions.join(', ') : `${sel.count} mark${sel.count > 1 ? 's' : ''}`;
-  return sel.measure ? `${sel.measure} for ${subject}` : subject;
+  const subject = sel.dimensions.length ? sel.dimensions.join(', ') : sel.period || `${sel.count} mark${sel.count > 1 ? 's' : ''}`;
+  const when = sel.period && sel.dimensions.length ? ` in ${sel.period}` : '';
+  return sel.measure ? `${sel.measure} for ${subject}${when}` : `${subject}${when}`;
 }
 
 // pulseSource: a Pulse data source label (e.g. "Transportation"). When set, questions about the selection
@@ -66,8 +67,10 @@ export default function SelectionActions({ viz, title, ignoreWorksheets = [], ex
   const what = describeSelection(sel);
   const question = () => {
     if (sel.question) return sel.question;
-    const subject = sel.dimensions.join(' and ') || 'the selected items';
-    return sel.measure ? `What is driving ${sel.measure} for ${subject}?` : `What should I know about ${subject}?`;
+    const subject = sel.dimensions.join(' and ');
+    const when = sel.period ? ` in ${sel.period}` : '';
+    if (sel.measure) return subject ? `What is driving ${sel.measure} for ${subject}${when}?` : `What is driving ${sel.measure}${when}?`;
+    return `What should I know about ${subject || 'the selected items'}${when}?`;
   };
 
   const askAgent = () => {
