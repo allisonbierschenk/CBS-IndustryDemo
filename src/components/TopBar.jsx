@@ -36,6 +36,7 @@ export default function TopBar() {
           Value Intelligence
         </Link>
         {me.views.transportation?.entitled && <NavLink to="/transportation">Transportation</NavLink>}
+        {me.views.aiUsage?.entitled && <NavLink to="/ai-usage">AI Usage</NavLink>}
         <NavLink to="/reports">Reports</NavLink>
         <NavLink to="/benchmarks">
           Industry Benchmarks

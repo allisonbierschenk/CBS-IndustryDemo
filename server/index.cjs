@@ -552,7 +552,7 @@ async function mcpViews(user, tenant) {
 /** The customer's entitled agent data sources with their LUIDs (resolved as the user). */
 async function mcpDatasources(user, tenant) {
   const list = agentScope(tenant).datasources;
-  return Promise.all(list.map(async (d) => ({ name: d.name, label: d.label, view: d.view, dateField: d.dateField, luid: await mcpTableau.resolveDatasource(user, d.name) })));
+  return Promise.all(list.map(async (d) => ({ name: d.name, label: d.label, view: d.view, dateField: d.dateField, defaultPeriod: d.defaultPeriod, luid: await mcpTableau.resolveDatasource(user, d.name) })));
 }
 
 const MCP_MAX_QUESTIONS = 3;
@@ -581,7 +581,9 @@ app.get('/api/mcp/context', requireUser, async (req, res) => {
         // "what's driving…" with not_enough_information for a stable metric; a trend question answers for every client
         // (verified 2026-12-01).
         'How is my Engagement Health trending?',
-        'Which engagement is most off track?'
+        'Which engagement is most off track?',
+        // AI Usage & Spend data source — answers for every client (each has AI applications on several engagements).
+        'Which AI application is driving my AI token spend?'
       ]
     });
   } catch (e) {
@@ -818,6 +820,7 @@ app.post('/api/messages', requireUser, (req, res) => {
 app.get('/api/messages/topics', requireUser, (req, res) => res.json({ topics: TOPICS }));
 
 // ── Portal capabilities (library, subscriptions, attention, links, authoring, feeds, activity) ──
+require('./routes/aiUsage.cjs')(app, { store, pulse, requireUser, activity });
 const features = registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret: env.sessionSecret, slack, slackLib, teams, slackChannelRefusal, slackTarget, slackSend });
 
 // ── React build (production) — BrowserRouter fallback to index.html ─────────

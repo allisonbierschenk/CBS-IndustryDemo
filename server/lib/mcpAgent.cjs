@@ -81,6 +81,25 @@ never "%". When citing Pulse's answer, keep its numbers exactly; just label a po
 # Data sources you may use (and no others)
 ${datasources.map((d) => `- "${d.name}" (${d.label}), datasourceLuid: ${d.luid}${d.dateField ? `, date field: "${d.dateField}"` : ''}`).join('\n')}
 
+# AI usage data (answer from it — don't say it isn't available)
+- "Apex - AI Usage & Spend": the AI applications Apex built and runs inside this client's engagements. One row per
+  day × engagement × AI application × model — the daily usage snapshot MuleSoft connectors collect from each
+  provider's usage & billing API (OpenAI, Anthropic, Google). Field captions (exact): "Service Line", "Engagement Type",
+  "Application", "Provider", "Model", "Collected Via", "Requests", "Input Tokens", "Output Tokens", "Total Tokens",
+  "Cost" (USD), "AI Budget" (USD — monthly engagement budget spread across days; always SUM it over the same rows as
+  Cost), "Hours Saved" (analyst hours the AI saved), date field "Date". Calcs: "AI Spend vs Budget" = SUM(Cost)/SUM(AI Budget); "Cost per 1M Tokens"; "AI Cost per Hour Saved".
+- "Spend", "cost" or "token spend" ALWAYS means SUM of "Cost" (USD). "Total Tokens" is a COUNT of tokens — report it
+  as tokens (e.g. **1.5B tokens**), never with a $ sign. For "what's driving spend" rank Application by SUM(Cost).
+- AI costs are small: format the exact query value in dollars — 5973.4 → **$6.0K**, 737.06 → **$737**. Never "M" unless the
+  value is at least 1,000,000. Don't apply the $0.1M rounding rule to AI costs.
+- Every query on this data source defaults to LAST COMPLETE MONTH — the period its dashboard and Pulse metrics show:
+  { "field": { "fieldCaption": "Date" }, "filterType": "DATE", "periodType": "MONTHS", "dateRangeType": "LAST" }
+  (not year to date), unless the user asks for another period. Say "last month" in the answer.
+- Budget questions: query Engagement Type with SUM(Cost) and SUM(AI Budget) and compare each row yourself. An engagement is
+  over budget ONLY if Cost > AI Budget. If none are, say every engagement is within its AI budget and give the closest one's
+  % of budget. Always state spend as a % of budget (Cost ÷ AI Budget).
+- Over budget (AI Spend vs Budget > 100%) or a rising AI Cost per Hour Saved is off track → propose_action.
+
 # Dashboards you may show (get-view-image takes the viewId)
 ${views.map((v) => `- ${v.key}: "${v.title}", viewId: ${v.luid}${v.filters?.length ? `, filter fields: ${v.filters.join(', ')}` : ''}`).join('\n') || '(none)'}
 Use search-content to find which of their dashboards or data sources covers a topic. Answer numbers with
@@ -101,7 +120,8 @@ industry — as a driver or as where the change is "concentrated"; it is just th
 
 # Time period: match the dashboard
 The portal's dashboards and KPI cards show YEAR TO DATE (the current calendar year so far). Unless the user
-asks for a different period, ALWAYS filter every query to year to date on that data source's date field:
+asks for a different period, ALWAYS filter every query to year to date on that data source's date field
+(EXCEPT "Apex - AI Usage & Spend": there the default is LAST COMPLETE MONTH, see "AI usage data" above):
   { "field": { "fieldCaption": "<date field>" }, "filterType": "DATE", "periodType": "YEARS", "dateRangeType": "CURRENT" }
 Say "year to date" in your answer. If the user asks for another period (last year, all time, by month, a date
 range), use that instead and say which period the numbers cover. Never mix periods in one answer.
@@ -122,11 +142,46 @@ range), use that instead and say which period the numbers cover. Never mix perio
    - DATE filters go ONLY on the data source's date field listed above, never on a measure or KPI
      (e.g. not on "Engagement Health"). Filter measures with QUANTITATIVE_NUMERICAL, if at all.
 3. If a tool returns a validation error, read it, fix the arguments, and retry once. Do not repeat the same call.
+   Copy datasourceLuid values exactly from the list above. Never answer from a different data source than the one
+   that holds the fields the question needs (AI tokens, cost, models and applications are ONLY in "Apex - AI Usage & Spend").
 4. Row-level security already limits the data to this customer. Never claim to see other clients' data.
    If the data can't answer the question, say what the data source does contain.
 5. Pulse tools: list-pulse-metric-subscriptions shows the metrics this user follows. For "why" questions about
    a followed metric, call ask_pulse_agent: it is Tableau Pulse's own AI agent, reached over MCP.
    Cite what it found rather than re-deriving it.`;
+}
+
+/**
+ * AI usage results: small dollar values that models tend to mislabel ($8,630 → "$8.6M") and budget comparisons they
+ * get backwards. Append the formatted dollars and, when a row has both cost and budget, the computed % of budget and
+ * an OVER/WITHIN verdict, so the answer quotes facts instead of the model's arithmetic.
+ */
+function annotateMoney(text) {
+  let rows;
+  try {
+    rows = JSON.parse(text)?.data;
+  } catch {
+    return text;
+  }
+  if (!Array.isArray(rows) || !rows.length) return text;
+  const fmt = (v) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e3 ? `$${(v / 1e3).toFixed(1)}K` : `$${Math.round(v)}`);
+  const isCost = (k) => /cost|spend/i.test(k) && !/per|vs/i.test(k);
+  const isBudget = (k) => /budget/i.test(k) && !/vs/i.test(k);
+  const lines = rows.map((r) => {
+    const keys = Object.keys(r);
+    const label = keys.filter((k) => typeof r[k] === 'string').map((k) => r[k]).join(' · ') || 'Total';
+    const cost = keys.find((k) => isCost(k) && typeof r[k] === 'number');
+    const budget = keys.find((k) => isBudget(k) && typeof r[k] === 'number');
+    const parts = [];
+    if (cost) parts.push(`spend ${fmt(r[cost])}`);
+    if (budget) parts.push(`budget ${fmt(r[budget])}`);
+    if (cost && budget && r[budget] > 0) {
+      const ratio = r[cost] / r[budget];
+      parts.push(`${Math.round(ratio * 100)}% of budget → ${ratio > 1 ? `OVER budget by ${fmt(r[cost] - r[budget])}` : 'WITHIN budget'}`);
+    }
+    return parts.length ? `- ${label}: ${parts.join(', ')}` : null;
+  }).filter(Boolean);
+  return lines.length ? `${text}\n\nPortal-computed facts (use these exact dollar labels and verdicts):\n${lines.join('\n')}` : text;
 }
 
 /** Content of an MCP tool result → text for the model (truncated). */
@@ -348,8 +403,22 @@ function createMcpAgent({ mcpUrl, openaiKey, model, restSession, forgetSession, 
               continue;
             }
             if (!ALLOWED_TOOLS.includes(name)) throw new Error(`Tool ${name} is not allowed in this portal.`);
+            // Models sometimes mistype one character of a long LUID. If the first 8 characters match exactly one of this
+            // customer's own data sources, use that one; anything else is still refused below (no new access).
+            if (DATASOURCE_TOOLS.has(name) && args.datasourceLuid && !allowedLuids.has(args.datasourceLuid)) {
+              const near = [...allowedLuids].filter((l) => l.slice(0, 8) === String(args.datasourceLuid).slice(0, 8));
+              if (near.length === 1) args.datasourceLuid = near[0];
+            }
+            // A data source with a defaultPeriod (AI usage = last complete month) gets that period whenever the model
+            // sends no filter on its date field, so answers match the dashboard and Pulse instead of summing all history.
+            const dsCfg = datasources.find((x) => x.luid === args.datasourceLuid);
+            if (name === 'query-datasource' && dsCfg?.defaultPeriod === 'LAST_MONTH' && args.query) {
+              const filters = Array.isArray(args.query.filters) ? args.query.filters : [];
+              const onDate = filters.some((f) => f?.field?.fieldCaption === (dsCfg.dateField || 'Date'));
+              if (!onDate) args.query.filters = [...filters, { field: { fieldCaption: dsCfg.dateField || 'Date' }, filterType: 'DATE', periodType: 'MONTHS', dateRangeType: 'LAST' }];
+            }
             if (DATASOURCE_TOOLS.has(name) && !allowedLuids.has(args.datasourceLuid)) {
-              throw new Error(`Data source ${args.datasourceLuid} is not one of this customer's data sources. Use one of: ${[...allowedLuids].join(', ')}`);
+              throw new Error(`Data source ${args.datasourceLuid} is not one of this customer's data sources (check the LUID character by character). Use one of: ${datasources.map((d) => `"${d.name}" = ${d.luid}`).join('; ')}`);
             }
             if (VIEW_TOOLS.has(name) && !allowedViews.has(args.viewId)) {
               throw new Error(`View ${args.viewId} is not one of this customer's dashboards. Use one of: ${[...allowedViews.keys()].join(', ')}`);
@@ -380,6 +449,7 @@ function createMcpAgent({ mcpUrl, openaiKey, model, restSession, forgetSession, 
               images.push({ view: view?.title || 'Dashboard', key: view?.key || null, src: image });
               output = `Image of "${view?.title}" retrieved and shown to the user under your answer.`;
             } else output = resultText(result);
+            if (name === 'query-datasource' && !result.isError && dsCfg?.defaultPeriod) output = annotateMoney(output);
             const failed = result.isError || signIn;
             steps.push({ tool: name, group: groupOf(name), args, ok: !failed, ms: Date.now() - started, ...(failed ? { error: signIn ? 'Tableau returned its sign-in page instead of the dashboard image' : output.slice(0, 300) } : {}), ...(image ? { image: true } : {}) });
           } catch (e) {

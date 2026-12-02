@@ -124,7 +124,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       if (!c) continue;
       insightsFor.set(c.item.metadata.metric_id, [...(insightsFor.get(c.item.metadata.metric_id) || []), { type: si.type, text, facts: si.facts || {} }]);
     }
-    const ROUTES = { valueIntelligence: '/dashboards', transportation: '/transportation' };
+    const ROUTES = { valueIntelligence: '/dashboards', aiUsage: '/ai-usage', transportation: '/transportation' };
     const rows = [];
     const onTrack = [];
     for (const c of ctx) {

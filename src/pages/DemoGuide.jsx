@@ -38,14 +38,14 @@ const GROUPS = [
 
 // story = what they represent; focus = what to point at on Value Intelligence.
 const PERSONAS = [
-  { id: 'elena', name: 'Elena Ortiz', first: 'Elena', company: 'Vantage Group', role: 'exec', plan: 'premium', transport: true, story: 'The showcase client — every engagement improving; has the Transportation engagement.', focus: 'Supply Chain Optimization: falling freight cost and rising realized savings.' },
-  { id: 'dana', name: 'Dana Whitfield', first: 'Dana', company: 'Northstar Enterprises', role: 'exec', plan: 'standard', story: 'A relationship under pressure — Operational Transformation value has collapsed.', focus: 'Operational Transformation’s value realization has collapsed, while Technology Modernization holds up.' },
-  { id: 'priya', name: 'Priya Raman', first: 'Priya', company: 'Crestline Partners', role: 'exec', plan: 'premium', story: 'A Premium success story — Digital Transformation is the top performer.', focus: 'Digital Transformation is the top performer; two engagements show minor friction.' },
-  { id: 'marcus', name: 'Marcus Bell', first: 'Marcus', company: 'Meridian Solutions', role: 'exec', plan: 'standard', story: 'Risk visibility — ERP Implementation over budget, milestones slipping.', focus: 'ERP Implementation: Engagement Health has fallen and milestones are slipping.' },
-  { id: 'jordan', name: 'Jordan Hayes', first: 'Jordan', company: 'Helix Industries', role: 'exec', plan: 'standard', story: 'Apex’s newest client — about four months of history.', focus: 'The early-stage notice: strong momentum, but not enough history for year-over-year comparisons.' },
-  { id: 'sam', name: 'Sam Patel', first: 'Sam', company: 'Northstar Enterprises', role: 'lead', plan: 'standard', story: 'Same company as Dana, but only the Operations service line.', focus: 'Only Operations engagements appear — the Technology engagement Dana sees is gone.' },
-  { id: 'maya', name: 'Maya Chen', first: 'Maya', company: 'Crestline Partners', role: 'owner', plan: 'premium', story: 'Sees one engagement only — Digital Transformation.', focus: 'One engagement only: every KPI and chart is Digital Transformation.' },
-  { id: 'alex', name: 'Alex Morgan', first: 'Alex', company: 'West Region Portfolio', role: 'portfolio', plan: 'premium', story: 'An Apex partner covering two clients with one login.', focus: 'Crestline and Helix combined in one view — and nothing from any other client.' }
+  { id: 'elena', name: 'Elena Ortiz', first: 'Elena', company: 'Vantage Group', role: 'exec', plan: 'premium', transport: true, story: 'The showcase client — every engagement improving; has the Transportation engagement.', focus: 'Supply Chain Optimization: falling freight cost and rising realized savings.', ai: 'Freight Forecasting Agent spikes with holiday freight: Supply Chain Optimization is 111% of its AI budget.' },
+  { id: 'dana', name: 'Dana Whitfield', first: 'Dana', company: 'Northstar Enterprises', role: 'exec', plan: 'standard', story: 'A relationship under pressure — Operational Transformation value has collapsed.', focus: 'Operational Transformation’s value realization has collapsed, while Technology Modernization holds up.', ai: 'Route Optimization Agent (Operational Transformation) is 144% of its AI budget while that engagement’s value collapses.' },
+  { id: 'priya', name: 'Priya Raman', first: 'Priya', company: 'Crestline Partners', role: 'exec', plan: 'premium', story: 'A Premium success story — Digital Transformation is the top performer.', focus: 'Digital Transformation is the top performer; two engagements show minor friction.', ai: 'Engineering Copilot moved routine traffic to Claude Haiku 5.5: cost per 1M tokens roughly halved; every engagement within its AI budget.' },
+  { id: 'marcus', name: 'Marcus Bell', first: 'Marcus', company: 'Meridian Solutions', role: 'exec', plan: 'standard', story: 'Risk visibility — ERP Implementation over budget, milestones slipping.', focus: 'ERP Implementation: Engagement Health has fallen and milestones are slipping.', ai: 'ERP Document Extraction pushes ERP Implementation to 132% of its AI budget — the same engagement that is over budget overall.' },
+  { id: 'jordan', name: 'Jordan Hayes', first: 'Jordan', company: 'Helix Industries', role: 'exec', plan: 'standard', story: 'Apex’s newest client — about four months of history.', focus: 'The early-stage notice: strong momentum, but not enough history for year-over-year comparisons.', ai: 'AI usage ramping since go-live; every engagement within its AI budget.' },
+  { id: 'sam', name: 'Sam Patel', first: 'Sam', company: 'Northstar Enterprises', role: 'lead', plan: 'standard', story: 'Same company as Dana, but only the Operations service line.', focus: 'Only Operations engagements appear — the Technology engagement Dana sees is gone.', ai: 'Operations only: Route Optimization Agent over budget; the Technology Code Migration Assistant is gone.' },
+  { id: 'maya', name: 'Maya Chen', first: 'Maya', company: 'Crestline Partners', role: 'owner', plan: 'premium', story: 'Sees one engagement only — Digital Transformation.', focus: 'One engagement only: every KPI and chart is Digital Transformation.', ai: 'Digital Transformation only: Engineering Copilot and Customer Support Assistant.' },
+  { id: 'alex', name: 'Alex Morgan', first: 'Alex', company: 'West Region Portfolio', role: 'portfolio', plan: 'premium', story: 'An Apex partner covering two clients with one login.', focus: 'Crestline and Helix combined in one view — and nothing from any other client.', ai: 'Crestline and Helix AI usage combined — every engagement within budget.' }
 ];
 
 // F(id, group, label, build, unavailable?) — one demo feature.
@@ -150,6 +150,21 @@ const FEATURES = [
       ['Whose data can it see?', `Only ${p.first}’s. The portal passes ${p.first}’s own Tableau session to the MCP server (passthrough auth), so every call runs as ${p.first}. Search results are also limited to ${p.first}’s dashboards and data sources.`],
       ['Which LLM?', 'Any — this demo uses OpenAI. Unlike Pulse AI, it’s metered by the model provider.'],
       ['Can it change anything?', 'Not in Tableau — read-only tools only, and 3 questions per chat.']
+    ]
+  })),
+  F('aiUsage', 'ai', 'AI Usage & Spend (AI observability)', (p) => ({
+    title: 'Watch the AI that delivers the value',
+    where: 'AI Usage (top bar) → Pulse Agent → Data Agent → Tableau Agent',
+    do: `Open AI Usage: walk the MuleSoft flow, the four cards and the spend-vs-budget tables, then the embedded dashboard. ${p.ai || ''} Then ask the same question three ways: Pulse Agent (pick AI usage) “Which AI application is driving my AI token spend?”, the Data Agent bubble “Which engagement is over its AI budget?”, and Tableau Agent on the dashboard.`,
+    say: 'The AI Apex runs in your engagements is measured like everything else Apex delivers — tokens, cost, budget and hours saved, in one governed place.',
+    money: 'Over-budget AI on an engagement is a conversation about routing to smaller models — the Crestline story shows the payoff.',
+    tech: ['pulse', 'embed', 'rls'],
+    ask: [
+      ['Where does the token data come from?', 'MuleSoft connectors pull each provider’s usage & billing API (OpenAI, Anthropic, Google) once a day into the published data source “Apex - AI Usage & Spend”. In this demo the snapshots are sample data shaped like those connector outputs — no live connectors.'],
+      ['Is Pulse AI metered too?', 'Pulse uses an LLM to word its answers, but the insights themselves are deterministic and Pulse AI is unmetered — no tokens to track, no surprise cost. The Data Agent uses OpenAI and is metered by the model provider.'],
+      ['Who sees what?', 'The data source has the same row-level security as Value Intelligence (client name, service line, engagement type from the sign-in token), so every client — and Sam and Maya — sees only their own AI usage. The embedded dashboard signs in with a Connected App token, and Tableau then sets a browser cookie that lasts 2 hours.'],
+      ['Why does Tableau Agent work on this dashboard?', 'It’s a native dashboard with only relative-date filters. Worksheet filters on TODAY()-based calcs block Tableau Agent (“user filters in the workbook”); row-level security on the published data source doesn’t.'],
+      ['Are the model prices real?', 'No — illustrative demo rates, not provider list prices.']
     ]
   })),
   F('agentSource', 'ai', 'Pulse Agent data-source picker', () => ({

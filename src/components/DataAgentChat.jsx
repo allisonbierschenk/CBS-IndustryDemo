@@ -13,7 +13,7 @@ import { useContact } from '../context/ContactContext.jsx';
 import PulseMarkup from './PulseMarkup.jsx';
 
 const GROUP_LABEL = { data: 'Data', agents: 'Agent', workflows: 'Workflow' };
-const VIEW_PATH = { valueIntelligence: '/dashboards', transportation: '/transportation' };
+const VIEW_PATH = { valueIntelligence: '/dashboards', aiUsage: '/ai-usage', transportation: '/transportation' };
 const slug = (field) => field.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /** The workflow step the agent proposed — nothing runs until the user clicks. */

@@ -61,6 +61,26 @@
         "placeholder": "Search invoices — e.g. INV-202506-13"
       }
     },
+    "aiUsage": {
+      "title": "AI Usage & Spend",
+      "subtitle": "Token spend by provider · AI spend vs budget by engagement · what's driving spend by AI application · tokens by model · cost per 1M tokens · cost per analyst hour saved",
+      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/ApexConsulting-AIUsageSpend/AIUsageSpend",
+      "width": 1366,
+      "height": 1250,
+      "requires": [],
+      "filters": [
+        {
+          "field": "Engagement Type",
+          "label": "Engagement Type",
+          "allLabel": "All engagements"
+        },
+        {
+          "field": "Provider",
+          "label": "Provider",
+          "allLabel": "All providers"
+        }
+      ]
+    },
     "invoiceDetails": {
       "title": "Invoice & Shipment Details",
       "subtitle": "The invoice and shipment records behind the summary",
@@ -93,7 +113,10 @@
       "Freight Cost",
       "On-Time Milestone Rate",
       "Hours Delivered vs. Plan (%)",
-      "Consulting Investment"
+      "Consulting Investment",
+      "AI Token Spend",
+      "AI Tokens Consumed",
+      "AI Hours Saved"
     ],
     "datasources": [
       {
@@ -111,9 +134,18 @@
         ],
         "view": "transportation",
         "dateField": "Date"
+      },
+      {
+        "name": "Apex - AI Usage & Spend",
+        "label": "AI usage",
+        "requires": [],
+        "view": "aiUsage",
+        "dateField": "Date",
+        "defaultPeriod": "LAST_MONTH"
       }
     ],
-    "_dateField": "dateField = the date field the dashboard's Pulse KPIs use (their time_dimension). The Data Agent filters to year to date on it by default so its numbers match the dashboard."
+    "_dateField": "dateField = the date field the dashboard's Pulse KPIs use (their time_dimension). The Data Agent filters to year to date on it by default so its numbers match the dashboard.",
+    "_defaultPeriod": "defaultPeriod (optional) = the period the Data Agent's queries on that data source use when the model sends no filter on its date field. LAST_MONTH = last complete month (what the AI Usage dashboard and Pulse metrics show)."
   },
   "library": {
     "_comment": "Report library: every view the user can open in this project, limited to these workbooks and their portal entitlements.",
@@ -128,6 +160,10 @@
         "requires": [
           "transportation"
         ]
+      },
+      {
+        "name": "Apex Consulting - AI Usage & Spend",
+        "requires": []
       }
     ]
   },
@@ -300,5 +336,10 @@
         "downIsGood": true
       }
     ]
+  },
+  "aiUsage": {
+    "_comment": "AI Usage & Spend page cards: VizQL Data Service queries as the signed-in user (RLS applies) against this data source. 'anchor' = the data's 'today' (the Tableau calc [Adjusted Date] shifts dates by days since it).",
+    "datasource": "Apex - AI Usage & Spend",
+    "anchor": "2026-12-02"
   }
 }

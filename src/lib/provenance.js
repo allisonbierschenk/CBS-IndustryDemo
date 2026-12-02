@@ -4,6 +4,7 @@
 
 const VI_SOURCE = 'Apex Consulting - Client Value Intelligence';
 const OPS_SOURCE = 'Apex Consulting - Operational Value & Savings';
+const AI_SOURCE = 'Apex - AI Usage & Spend';
 
 /** "client name = Vantage Group · service line = Operations, …" from the user's JWT attributes. */
 export function attributeSummary(me, keys) {
@@ -33,6 +34,14 @@ export function provenance(key, me, extra = {}) {
         why: ops
           ? 'Freight cost, savings and invoice status all resolve against one governed Operational Value & Savings data source, so the savings on this dashboard and the Transportation Pulse metrics the Pulse Agent explains are the same numbers by construction. Client scoping is a data source filter in Tableau, so this dashboard, Pulse and data feeds are limited to your company by one rule rather than one rule per screen.'
           : 'The Pulse cards at the top and the engagement charts below resolve against the same published data source, so they agree by construction rather than because someone checked. The Service Line and Engagement Type filters above are the dashboard’s own Tableau filters — the portal just drives them — and row-level security narrows each one to your scope without the portal writing a single query.'
+      };
+    case 'aiUsage':
+      return {
+        tag: 'Tableau + MuleSoft',
+        freshness: 'Daily: MuleSoft collects one usage snapshot per provider each day; the cards and dashboard query Tableau live when you open the page.',
+        source: `The AI applications Apex runs in your engagements report usage to OpenAI, Anthropic and Google. MuleSoft connectors call each provider’s usage & billing API and write one row per day × engagement × application × model — tokens, requests, cost and hours saved — to the published data source “${AI_SOURCE}”. The cards are VizQL Data Service queries as you; the dashboard below is the embedded Tableau view on the same data source; the AI Token Spend, AI Tokens Consumed and AI Hours Saved Pulse metrics watch it for you.`,
+        security: RLS(me, ['client name', 'service line', 'engagement type']),
+        why: 'Each provider only knows its own tokens. Tableau is where the daily snapshots from every provider accumulate into one governed history next to your engagement value data: compare providers on cost per token, track AI spend against each engagement’s budget, see which AI application drives an increase, and weigh the cost against the analyst hours it saved. Pulse flags the month you go over, the Pulse Agent and Data Agent explain why, and Tableau Agent answers questions on the dashboard itself — all with the same row-level security as every other view in the portal.'
       };
     case 'report':
       return {
