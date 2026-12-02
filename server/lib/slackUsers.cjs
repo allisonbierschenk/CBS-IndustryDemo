@@ -84,8 +84,13 @@ function createSlackUsers({ clientId, clientSecret, sessionSecret, herokuApiKey,
     return `https://slack.com/oauth/v2/authorize?${new URLSearchParams({ client_id: clientId, user_scope: USER_SCOPES.join(','), redirect_uri: redirectUri, state })}`;
   }
 
-  /** Finish sign-in. Returns { portalUserId, returnTo, slackName }. expectEmail: the persona's Slack email. */
-  async function complete({ code, state, redirectUri, expectEmail }) {
+  /**
+   * Finish sign-in. Returns { portalUserId, returnTo, slackName }.
+   * expect: { id, name } of this persona's own Slack account (looked up by the caller with the bot token). Compared
+   * by Slack user ID, not email: a user token with users:read gets no email back from users.info (that needs
+   * users:read.email), so an email check refused even the right account (verified 2026-12-01).
+   */
+  async function complete({ code, state, redirectUri, expect }) {
     const st = verify(state);
     if (!st) throw Object.assign(new Error('This Slack sign-in link expired. Start again from the portal.'), { status: 400 });
     const res = await fetchImpl('https://slack.com/api/oauth.v2.access', {
@@ -97,15 +102,16 @@ function createSlackUsers({ clientId, clientSecret, sessionSecret, herokuApiKey,
     if (!j.ok) throw Object.assign(new Error(`Slack sign-in failed: ${j.error}`), { status: 400 });
     const userToken = j.authed_user?.access_token;
     if (!userToken) throw Object.assign(new Error('Slack didn’t return a user token. Check the app’s User Token Scopes.'), { status: 400 });
-    // Who actually signed in? Must be this persona's own Slack account, or Dana's DMs would come from someone else.
     const who = await fetchImpl(`https://slack.com/api/users.info?${new URLSearchParams({ user: j.authed_user.id })}`, { headers: { Authorization: `Bearer ${userToken}` } }).then((r) => r.json());
-    const email = who.user?.profile?.email || '';
-    if (expectEmail && email.toLowerCase() !== String(expectEmail).toLowerCase()) {
-      throw Object.assign(new Error(`You signed in to Slack as ${email || 'another account'}, but this portal user is linked to ${expectEmail}. Sign out of Slack in this browser (or use a private window), then try again.`), { status: 409 });
+    const signedInAs = who.user?.profile?.real_name || who.user?.name || j.authed_user.id;
+    // Must be this persona's own Slack account, or Dana's DMs would come from someone else.
+    if (expect?.id && j.authed_user.id !== expect.id) {
+      fetchImpl('https://slack.com/api/auth.revoke', { method: 'POST', headers: { Authorization: `Bearer ${userToken}` } }).catch(() => {});
+      throw Object.assign(new Error(`You signed in to Slack as ${signedInAs}, but this portal user is ${expect.name}. Sign out of Slack in this browser (or use a private window), sign in as ${expect.name}, then try again.`), { status: 409 });
     }
-    tokens[st.uid] = { token: userToken, slackUserId: j.authed_user.id, slackName: who.user?.profile?.real_name || who.user?.name || '', at: new Date().toISOString() };
+    tokens[st.uid] = { token: userToken, slackUserId: j.authed_user.id, slackName: signedInAs, at: new Date().toISOString() };
     await persist();
-    return { portalUserId: st.uid, returnTo: st.back, slackName: tokens[st.uid].slackName };
+    return { portalUserId: st.uid, returnTo: st.back, slackName: signedInAs };
   }
 
   const tokenFor = (portalUserId) => tokens[portalUserId]?.token || null;

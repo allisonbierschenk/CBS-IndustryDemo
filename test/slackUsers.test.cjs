@@ -15,24 +15,28 @@ test('authorize URL asks for user scopes and a signed state bound to the portal 
 });
 
 test('sign-in as the wrong Slack account is refused; the right one is stored and used', async () => {
-  const fake = (email) => async (url) => {
-    if (url.includes('oauth.v2.access')) return { json: async () => ({ ok: true, authed_user: { id: 'UDANA', access_token: 'xoxp-dana' } }) };
-    if (url.includes('users.info')) return { json: async () => ({ ok: true, user: { name: 'dana', profile: { email, real_name: 'Dana Whitfield' } } }) };
+  // users.info with a users:read user token returns NO email, as Slack does — the check must not depend on it.
+  const fake = (signedInId, realName) => async (url) => {
+    if (url.includes('oauth.v2.access')) return { json: async () => ({ ok: true, authed_user: { id: signedInId, access_token: `xoxp-${signedInId}` } }) };
+    if (url.includes('users.info')) return { json: async () => ({ ok: true, user: { name: 'x', profile: { real_name: realName } } }) };
+    if (url.includes('auth.revoke')) return { json: async () => ({ ok: true }) };
     if (url.includes('api.heroku.com')) return { ok: true };
     throw new Error(`unexpected ${url}`);
   };
-  const mk = (email) => createSlackUsers({ clientId: 'C', clientSecret: 'S', sessionSecret: 'y'.repeat(40), fetchImpl: fake(email), log: quiet, ...iso });
+  const mk = (id, name) => createSlackUsers({ clientId: 'C', clientSecret: 'S', sessionSecret: 'y'.repeat(40), fetchImpl: fake(id, name), log: quiet, ...iso });
+  const dana = { id: 'UDANA', name: 'Dana Whitfield' };
   const redirectUri = 'https://app.test/cb';
-  const wrong = mk('someone.else@x.com');
+  const wrong = mk('UOTHER', 'Jennifer Hynes');
   const state1 = new URL(wrong.authorizeUrl({ portalUserId: 'u-northstar', redirectUri })).searchParams.get('state');
-  await assert.rejects(wrong.complete({ code: 'c', state: state1, redirectUri, expectEmail: 'dana@x.com' }), /signed in to Slack as someone.else@x.com/);
+  await assert.rejects(wrong.complete({ code: 'c', state: state1, redirectUri, expect: dana }), /signed in to Slack as Jennifer Hynes, but this portal user is Dana Whitfield/);
   assert.strictEqual(wrong.tokenFor('u-northstar'), null);
 
-  const right = mk('Dana@x.com');
+  const right = mk('UDANA', 'Dana Whitfield');
   const state2 = new URL(right.authorizeUrl({ portalUserId: 'u-northstar', redirectUri })).searchParams.get('state');
-  const r = await right.complete({ code: 'c', state: state2, redirectUri, expectEmail: 'dana@x.com' });
+  const r = await right.complete({ code: 'c', state: state2, redirectUri, expect: dana });
   assert.strictEqual(r.portalUserId, 'u-northstar');
-  assert.strictEqual(right.tokenFor('u-northstar'), 'xoxp-dana');
+  assert.strictEqual(right.tokenFor('u-northstar'), 'xoxp-UDANA');
+  assert.strictEqual(r.slackName, 'Dana Whitfield');
   await assert.rejects(right.complete({ code: 'c', state: 'forged.sig', redirectUri }), /expired/);
 });
 

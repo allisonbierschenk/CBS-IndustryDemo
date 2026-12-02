@@ -652,7 +652,10 @@ app.get('/api/slack/oauth/callback', requireUser, async (req, res) => {
   const page = (title, body, back = '/') => res.type('html').send(`<!doctype html><meta charset="utf-8"><title>${title}</title><body style="font:15px system-ui;max-width:520px;margin:12vh auto;padding:0 20px"><h2>${title}</h2><p>${body}</p><p><a href="${back}">Back to the portal</a></p>`);
   if (req.query.error) return page('Slack sign-in cancelled', 'Nothing was changed.');
   try {
-    const r = await slackUsers.complete({ code: req.query.code, state: req.query.state, redirectUri: slackRedirect(req), expectEmail: req.user.slackEmail || req.user.email });
+    // This persona's own Slack account, looked up with the app's token (which can see emails).
+    const expect = await slack.resolveUser(req.user.slackEmail || req.user.email).catch(() => null);
+    if (!expect) return page('Not in Slack yet', `${req.user.name} has no Slack account in this workspace (${(req.user.slackEmail || req.user.email).replace(/[<>&]/g, '')}).`);
+    const r = await slackUsers.complete({ code: req.query.code, state: req.query.state, redirectUri: slackRedirect(req), expect });
     if (r.portalUserId !== req.user.id) return page('Wrong portal user', 'This sign-in was started by a different portal user. Start again from the portal.');
     console.log(`✓ Slack connected: ${req.user.email} as ${r.slackName}`);
     activity.record(req.user, req.tenant, 'slack-connect', { slackName: r.slackName });
