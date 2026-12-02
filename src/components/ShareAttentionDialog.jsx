@@ -58,8 +58,7 @@ export default function ShareAttentionDialog({ metrics = [], onTrack = [], onClo
             <div className="notice info" style={{ marginTop: 0 }}>
               <Icon name="check" />
               <div>
-                <b>{state.mock ? `Teams preview: ${state.label}` : `Sent to ${state.label}`}</b>
-                {state.mock ? 'Teams isn’t connected, so nothing was sent. This is the card the portal would post.' : 'The off-track metrics are in the post; Pulse’s full summary is in the thread.'}
+                <b>{state.mock ? `Teams preview · ${state.label}` : `Sent to ${state.label}`}</b>
               </div>
             </div>
             {state.card && <AdaptiveCardPreview card={state.card} />}
@@ -82,7 +81,7 @@ export default function ShareAttentionDialog({ metrics = [], onTrack = [], onClo
               <label htmlFor="att-share-note">
                 Note <span className="muted">(optional)</span>
               </label>
-              <textarea id="att-share-note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="e.g. Can we cover these in Thursday’s review?" />
+              <textarea id="att-share-note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="Add a note" />
             </div>
 
             <div className={`slack-preview${app === 'teams' ? ' is-teams' : ''}`} aria-label="Preview">
@@ -108,7 +107,6 @@ export default function ShareAttentionDialog({ metrics = [], onTrack = [], onClo
                     </ol>
                   )}
                   {onTrack.length > 0 && <span className="muted">On track: {onTrack.map((o) => o.name).join(' · ')}</span>}
-                  <span className="muted">{app === 'teams' ? 'Pulse’s full summary in the card' : 'Pulse’s full summary in the thread'}</span>
                 </div>
               </div>
             </div>
@@ -119,11 +117,6 @@ export default function ShareAttentionDialog({ metrics = [], onTrack = [], onClo
               </div>
             )}
             <div className="modal-actions">
-              {app === 'teams' && (
-                <span className="muted" style={{ marginRight: 'auto', fontSize: 12 }}>
-                  Preview — Teams isn&apos;t connected
-                </span>
-              )}
               <button type="button" className="btn btn-ghost" onClick={onClose}>
                 Cancel
               </button>

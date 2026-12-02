@@ -107,7 +107,6 @@ export default function TeamsDestination({ value, onChange }) {
         </div>
       )}
       {dir.error && <div className="error-msg">{dir.error}</div>}
-      <div className="muted slack-dest-hint">Teams preview — no Teams tenant is connected, so nothing is sent. The portal builds the exact Adaptive Card it would post.</div>
     </div>
   );
 }

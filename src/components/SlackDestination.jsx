@@ -150,7 +150,7 @@ function Picker({ id, label, optional, value, onChange, items, placeholder, load
               {it.detail && <span className="slack-picker-detail">{it.detail}</span>}
             </li>
           ))}
-          {total > matches.length && <li className="slack-picker-note">Showing {matches.length} of {total}. Type to narrow it down.</li>}
+          {total > matches.length && <li className="slack-picker-note">Keep typing to see more</li>}
         </ul>
       )}
     </div>
@@ -162,21 +162,11 @@ function ConnectSlack() {
   const { me } = useSession();
   const loc = useLocation();
   const s = me.features?.slack || {};
-  if (!s.userConnect) return null;
-  if (s.me?.connected)
-    return (
-      <div className="slack-connect is-on">
-        Sent as you in Slack{s.me.slackName ? ` (${s.me.slackName})` : ''}: a direct message between you and them.
-      </div>
-    );
-  const back = `${loc.pathname}${loc.search}`;
+  if (!s.userConnect || s.me?.connected) return null;
   return (
-    <div className="slack-connect">
-      <span>Connect your Slack account so this arrives as a direct message from you, just the two of you.</span>
-      <a className="btn btn-dark btn-sm" href={`/api/slack/connect?back=${encodeURIComponent(back)}`}>
-        Connect Slack
-      </a>
-    </div>
+    <a className="slack-connect-link" href={`/api/slack/connect?back=${encodeURIComponent(`${loc.pathname}${loc.search}`)}`}>
+      Connect your Slack account to send this from you
+    </a>
   );
 }
 
@@ -215,7 +205,7 @@ export default function SlackDestination({ value, onChange }) {
 
   return (
     <div className="slack-dest">
-      <div className="seg slack-seg" role="radiogroup" aria-label="Send to">
+      <div className="seg slack-seg" role="radiogroup" aria-label="To">
         <button type="button" role="radio" aria-checked={value.type === 'channel'} onClick={() => set({ type: 'channel', mention: '' })} disabled={noChannel} title={noChannel ? 'No Slack channel is set up for your company yet' : undefined}>
           Channel
         </button>
@@ -246,20 +236,17 @@ export default function SlackDestination({ value, onChange }) {
         <Picker
           id={`${id}-dm`}
           display={(email) => peopleItems.find((p) => p.value.toLowerCase() === email.trim().toLowerCase())?.label}
-          label="Send to"
+          label="To"
           value={value.person}
           onChange={(v) => set({ person: v })}
           items={peopleItems}
           loading={dir.loading}
-          placeholder={dir.loading ? 'Loading people…' : `Search ${peopleItems.length} people by name or email`}
+          placeholder={dir.loading ? 'Loading…' : 'Name or email'}
           emptyText="No people found in the workspace."
         />
       )}
       {value.type === 'dm' && <ConnectSlack />}
       {dir.error && <div className="error-msg">Couldn&apos;t load the Slack directory: {dir.error} You can still type a #channel or an email.</div>}
-      <div className="muted slack-dest-hint">
-        {value.type === 'dm' ? (asYou ? 'A direct message from you to them in Slack. Nothing goes to your company’s channel.' : 'Until you connect Slack, this starts a group chat between you and them with the portal app in it. Nothing goes to your company’s channel.') : noChannel ? 'No Slack channel is set up for your company yet — send a direct message instead.' : 'Posted to your company’s channel. To message one person instead, choose Direct message.'}
-      </div>
     </div>
   );
 }

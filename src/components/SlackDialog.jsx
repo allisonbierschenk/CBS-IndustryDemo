@@ -61,12 +61,7 @@ export default function SlackDialog({ selection, what, title, onClose }) {
             <div className="notice info" style={{ marginTop: 0 }}>
               <Icon name="check" />
               <div>
-                <b>{state.mock ? `Teams preview: ${state.channel}` : `Posted to ${state.channel}`}</b>
-                {state.mock
-                  ? 'Teams isn’t connected, so nothing was sent. This is the card the portal would post.'
-                  : state.demo
-                    ? 'Demo workspace — Slack isn’t connected, so no real message was sent.'
-                    : `${selection.count} selected ${selection.count === 1 ? 'row' : 'rows'} shared.`}
+                <b>{state.mock ? `Teams preview · ${state.channel}` : `Posted to ${state.channel}`}</b>
               </div>
             </div>
             {state.card && <AdaptiveCardPreview card={state.card} />}
@@ -140,11 +135,6 @@ export default function SlackDialog({ selection, what, title, onClose }) {
 
             {state.kind === 'error' && <div className="error-msg">{state.message}</div>}
             <div className="modal-actions">
-              {(app === 'teams' || !slack.connected) && (
-                <span className="muted" style={{ marginRight: 'auto', fontSize: 12 }}>
-                  {app === 'teams' ? 'Preview — Teams isn’t connected' : 'Demo — Slack isn’t connected'}
-                </span>
-              )}
               <button type="button" className="btn btn-ghost" onClick={onClose}>
                 Cancel
               </button>

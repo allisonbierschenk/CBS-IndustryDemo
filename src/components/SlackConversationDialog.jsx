@@ -63,12 +63,7 @@ export default function SlackConversationDialog({ agent, agentName, conversation
             <div className="notice info" style={{ marginTop: 0 }}>
               <Icon name="check" />
               <div>
-                <b>{state.mock ? `Teams preview: ${state.label}` : `Sent to ${state.label}`}</b>
-                {state.mock
-                  ? 'Teams isn’t connected, so nothing was sent. This is the card the portal would post.'
-                  : state.demo
-                    ? 'Demo workspace — Slack isn’t connected, so no real message was sent.'
-                    : `${questions.length} ${questions.length === 1 ? 'question' : 'questions'}, with the answers in the thread.`}
+                <b>{state.mock ? `Teams preview · ${state.label}` : `Sent to ${state.label}`}</b>
               </div>
             </div>
             {state.card && <AdaptiveCardPreview card={state.card} />}
@@ -104,7 +99,7 @@ export default function SlackConversationDialog({ agent, agentName, conversation
               <label htmlFor="slack-conv-note">
                 Note <span className="muted">(optional)</span>
               </label>
-              <textarea id="slack-conv-note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="Add context for whoever reads this…" />
+              <textarea id="slack-conv-note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="Add a note" />
             </div>
 
             <div className={`slack-preview${app === 'teams' ? ' is-teams' : ''}`} aria-label="Preview">
@@ -125,7 +120,6 @@ export default function SlackConversationDialog({ agent, agentName, conversation
                       <li key={i}>{plain(q)}</li>
                     ))}
                   </ol>
-                  <span className="muted">{app === 'teams' ? 'Every answer in one card' : 'Full answers in the thread'}</span>
                 </div>
               </div>
             </div>
@@ -136,11 +130,6 @@ export default function SlackConversationDialog({ agent, agentName, conversation
               </div>
             )}
             <div className="modal-actions">
-              {(app === 'teams' || !slack.connected) && (
-                <span className="muted" style={{ marginRight: 'auto', fontSize: 12 }}>
-                  {app === 'teams' ? 'Preview — Teams isn’t connected' : 'Demo — Slack isn’t connected'}
-                </span>
-              )}
               <button type="button" className="btn btn-ghost" onClick={onClose}>
                 Cancel
               </button>
