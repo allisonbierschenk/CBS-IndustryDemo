@@ -638,10 +638,13 @@ function transcriptFor(agent, conversationId, userId) {
 // exactly. In dev, Vite proxies /api to 127.0.0.1:<API port>, so req.get('host') is "127.0.0.1:3000" while the app
 // has "localhost:3000" saved (verified 2026-12-01: Slack rejected http://127.0.0.1:3000/api/slack/oauth/callback).
 // So locally always use localhost:<API port>; in production use the request's own host. SLACK_REDIRECT_URI overrides.
+// "Local" means a browser on this machine: Heroku sets NODE_ENV=development on this app, so NODE_ENV can't be the test
+// (verified 2026-12-01: Heroku sent Slack http://localhost:8000/... ). DYNO is set on every Heroku dyno.
 const slackRedirect = (req) => {
   if (process.env.SLACK_REDIRECT_URI) return process.env.SLACK_REDIRECT_URI;
-  const host = env.production ? req.get('host') : `localhost:${env.port}`;
-  return `${env.production ? req.protocol : 'http'}://${host}/api/slack/oauth/callback`;
+  const local = !env.production && !process.env.DYNO;
+  const host = local ? `localhost:${env.port}` : req.get('host');
+  return `${local ? 'http' : req.protocol}://${host}/api/slack/oauth/callback`;
 };
 let slackTeamId = null;
 app.get('/api/slack/connect', requireUser, async (req, res) => {
