@@ -4,8 +4,8 @@
 // that isn't in the list is still sent; Slack resolves it and the server reports a clear error if it doesn't exist.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
+import SlackConnectButton from './SlackConnectButton.jsx';
 import { useSession } from '../context/SessionContext.jsx';
-import { useLocation } from 'react-router-dom';
 
 export const emptyDestination = () => ({ type: 'channel', channel: '', mention: '', person: '' });
 
@@ -158,18 +158,6 @@ function Picker({ id, label, optional, value, onChange, items, placeholder, load
 }
 
 /** Sign in to Slack once so a Direct message goes out as you: a normal 1:1 DM, no app in the chat. */
-function ConnectSlack() {
-  const { me } = useSession();
-  const loc = useLocation();
-  const s = me.features?.slack || {};
-  if (!s.userConnect || s.me?.connected) return null;
-  return (
-    <a className="slack-connect-link" href={`/api/slack/connect?back=${encodeURIComponent(`${loc.pathname}${loc.search}`)}`}>
-      Connect your Slack account to send this from you
-    </a>
-  );
-}
-
 export default function SlackDestination({ value, onChange }) {
   const id = useId();
   const { me } = useSession();
@@ -215,7 +203,7 @@ export default function SlackDestination({ value, onChange }) {
       </div>
 
       {value.type === 'channel' ? (
-        <div className="slack-dest-row">
+        <div className="slack-dest-row is-single">
           <div className="field">
             <span className="field-label">Channel</span>
             {channelItems.length > 1 ? (
@@ -228,7 +216,10 @@ export default function SlackDestination({ value, onChange }) {
               </select>
             ) : (
               // One channel per customer: show it as a plain value, not a control.
-              <div className="slack-fixed-channel">{dir.loading ? 'Loading…' : channelItems[0]?.label}</div>
+              <div className="slack-fixed-channel">
+                <span>{dir.loading ? 'Loading…' : channelItems[0]?.label}</span>
+                <SlackConnectButton />
+              </div>
             )}
           </div>
         </div>
@@ -245,7 +236,7 @@ export default function SlackDestination({ value, onChange }) {
           emptyText="No people found in the workspace."
         />
       )}
-      {value.type === 'dm' && <ConnectSlack />}
+      {value.type === 'dm' && <SlackConnectButton className="is-below" />}
       {dir.error && <div className="error-msg">Couldn&apos;t load the Slack directory: {dir.error} You can still type a #channel or an email.</div>}
     </div>
   );

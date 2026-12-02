@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { initials } from '../lib/api.js';
 import { useSession } from '../context/SessionContext.jsx';
 import Icon from './Icon.jsx';
+import { SlackConnectMenuItem } from './SlackConnectButton.jsx';
 
 export default function AccountMenu() {
   const { me, signOut } = useSession();
@@ -71,6 +72,7 @@ export default function AccountMenu() {
             Activity log
           </Link>
         )}
+        <SlackConnectMenuItem onDone={() => setOpen(false)} />
         <button className="menu-item" role="menuitem" onClick={signOut}>
           <Icon name="logout" />
           Sign out
