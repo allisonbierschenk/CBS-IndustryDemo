@@ -5,7 +5,7 @@
 // code for the user's xoxp- token and keep it, encrypted, keyed by portal user id.
 //
 // Storage: Heroku wipes local files on restart, and this app has no database. So tokens are kept in memory and, when
-// HEROKU_API_KEY + HEROKU_APP_NAME are set, persisted to the SLACK_USER_TOKENS config var (AES-256-GCM encrypted with a
+// PORTAL_HEROKU_API_KEY + PORTAL_HEROKU_APP are set, persisted to the SLACK_USER_TOKENS config var (AES-256-GCM encrypted with a
 // key derived from SESSION_SECRET). Setting a config var restarts the dyno, which reloads them. Locally they're also
 // written to data/slack-user-tokens.json (git-ignored).
 const crypto = require('crypto');

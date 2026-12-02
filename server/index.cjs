@@ -53,8 +53,9 @@ const slackUsers = require('./lib/slackUsers.cjs').createSlackUsers({
   clientId: process.env.SLACK_CLIENT_ID,
   clientSecret: process.env.SLACK_CLIENT_SECRET,
   sessionSecret: env.sessionSecret,
-  herokuApiKey: process.env.HEROKU_API_KEY,
-  herokuApp: process.env.HEROKU_APP_NAME
+  // Not HEROKU_*: Heroku reserves that prefix for its own config vars.
+  herokuApiKey: process.env.PORTAL_HEROKU_API_KEY,
+  herokuApp: process.env.PORTAL_HEROKU_APP
 });
 if (process.env.SLACK_BOT_TOKEN && !slack.connected) console.warn('⚠ SLACK_BOT_TOKEN should be a bot token (xoxb-…); Slack sharing is in demo mode.');
 
