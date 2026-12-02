@@ -42,7 +42,10 @@ The emails are unchanged, so the Tableau users, Slack mappings and Pulse follows
 3. Publish each `.hyper` as a data source (`node publish_datasource.cjs <repo> <owner email> <file> "<name>" <projectId>`).
 4. Download each data source's `.tds` from Tableau, then run `python augment_tds.py <tds> <out.tdsx> <hyper> infra|tokens` to add the calcs and RLS filters. Republish the `.tdsx`.
    - Pulse only accepts fields on a data source that Tableau itself built from a `.hyper`. Hand-written `.tds` files publish fine, but Pulse returns 404 for every field.
-5. Regenerate the workbook with `python make_workbook.py out.twb` and publish it with Tableau MCP `publish-workbook`.
+5. Regenerate the workbook with `python make_workbook.py out.twb`, then publish it with `node publish_workbook.cjs <repo> <owner email> <out.twb> "Kyndryl - Infrastructure & AI Insights" <projectId>` (REST).
+   - Tableau MCP's `publish-workbook` validator rejects the `period-type-v2` attribute used by the relative-date filters. Tableau Cloud accepts it.
+   - **Tableau Agent (Dashboard Q&A) rule:** worksheets may not filter on calculated fields that use TODAY() or similar user-dependent functions. With them, Tableau Agent fails with “Dashboard Q&A isn't available because there are user filters in the workbook” (console: `WorkbookRlsBlocked: Workbook blocked by view-level user filters`).
+   - Use Tableau relative-date filters and measure-level IFs instead. Row-level security on the published data sources is fine, as verified on 2026-12-02: Agent answered “50 virtual servers” and “Customer Service Copilot, $82,519” as Priya.
 6. `node pulse_setup.cjs <repo> <owner email> priya.raman@crestline.com maya.chen@crestline.com` creates the Pulse definitions and follows.
    - Follow each definition's *default* metric, or Alerts lists duplicates.
 

@@ -5,6 +5,8 @@ q = lambda s: html.escape(str(s), quote=True)
 SERVER = '10ax.online.tableau.com'
 SITE = 'cbsconnectors'
 OUT = sys.argv[1]
+import os
+NOCALCFILTERS = os.environ.get('NOCALCFILTERS') == '1'
 
 INFRA = dict(name='sqlproxy.kyninfra', caption='Kyndryl - Infrastructure Operations', url='Kyndryl-InfrastructureOperations')
 TOK = dict(name='sqlproxy.kyntokens', caption='Kyndryl - AI Token Usage', url='Kyndryl-AITokenUsage')
@@ -47,6 +49,7 @@ CALCS = {
     'Calculation_KYN_MIPS_UTIL': ('Mainframe MIPS Utilization', 'real', 'measure', 'quantitative', 'SUM([MIPS Consumed]) / SUM(IF NOT ISNULL([MIPS Consumed]) THEN [MIPS Capacity] END)', 'p0.0%'),
     'Calculation_KYN_SERVER_GAP': ('Additional Virtual Servers Needed', 'integer', 'measure', 'quantitative', 'MAX([Virtual Servers Required]) - MAX([Virtual Servers Provisioned])', 'n#,##0'),
     'Calculation_KYN_UTIL_ALL': ('Utilization (Actual + Forecast)', 'real', 'measure', 'quantitative', 'IFNULL([Capacity Utilization], [Forecast Utilization])', 'p0.0%'),
+    'Calculation_KYN_HCC_UTIL': ('Hybrid Cloud Compute Utilization (Actual + Forecast)', 'real', 'measure', 'quantitative', 'IF [Service] = "Hybrid Cloud Compute" THEN IFNULL([Capacity Utilization], [Forecast Utilization]) END', 'p0.0%'),
   },
   'tok': {
     'Calculation_KYN_WIN_F': ('Window: last 12 months + forecast', 'boolean', 'dimension', 'nominal', "[Calculation_KYN_ADJ_DATE] >= DATEADD('month', -12, DATETRUNC('month', TODAY()))", None),
@@ -122,13 +125,16 @@ def sheet_xml(s):
         f, v = s.only
         i = ref((f, 'None'))
         fl += f"<filter class='categorical' column='{i}'><groupfilter function='member' level='{inst(f, 'None')}' member='&quot;{q(v)}&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' /></filter>"
+    if NOCALCFILTERS:
+        s.hcc = False
+        s.extra_filters = ''
     if s.hcc:
         i = ref(('Calculation_KYN_IS_HCC', 'None'))
         fl += f"<filter class='categorical' column='{i}'><groupfilter function='member' level='{inst('Calculation_KYN_IS_HCC', 'None')}' member='true' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' /></filter>"
     if isinstance(s.extra_filters, tuple):
-        c = s.extra_filters[1]
-        i = ref((c, 'None'))
-        fl += f"<filter class='categorical' column='{i}'><groupfilter function='member' level='{inst(c, 'None')}' member='true' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' /></filter>"
+        first, last, fut, per = RD[s.extra_filters[1]]
+        i = ref((ADJ, 'None'))
+        fl += f"<filter class='relative-date' column='{i}' first-period='{first}' include-future='{fut}' include-null='false' last-period='{last}' period-type-v2='{per}' />"
     else:
         fl += s.extra_filters.replace('DS', d)
     fields = sorted({f for f, _ in used.values()} | set(s.filters))
@@ -182,6 +188,7 @@ def sheet_xml(s):
 </worksheet>"""
 
 ADJ = 'Calculation_KYN_ADJ_DATE'
+RD = {'Calculation_KYN_WIN_F': ('-12', '2', 'true', 'month'), 'Calculation_KYN_WIN_A': ('-12', '-1', 'false', 'month'), 'Calculation_KYN_YTD': ('0', '0', 'false', 'year'), 'Calculation_KYN_LAST30': ('-1', '-1', 'false', 'month'), 'Calculation_KYN_LASTMONTH': ('-1', '-1', 'false', 'month'), 'Calculation_KYN_FULLMONTHS': ('-24', '-1', 'false', 'month')}
 WIN = lambda c: ('WINDOW', c)
 REC_COLORS = {'Actual': '#1A1A1A', 'Forecast': '#FF462D'}
 PROV_COLORS = {'Anthropic': '#FF462D', 'OpenAI': '#1A1A1A', 'Google': '#9E9E9E'}
@@ -194,9 +201,9 @@ last13 = lambda kind: f"<filter class='relative-date' column='[DS].[none:{ADJ}:q
 infra_sheets = [
   Sheet('Service Availability', 'infra', 'Service Availability vs 99.95% SLA', [('Service', 'None')], [('Availability', 'Avg')], 'Bar', color=('Service Tower', 'None'), filters=INFRA_F,
         axis=(('Availability', 'Avg'), 0.999, 1), refline=(('Availability', 'Avg'), 0.9995, 'SLA 99.95%'), sort=(('Service', 'None'), ('Availability', 'Avg'), 'DESC'), color_map=TOWER_COLORS),
-  Sheet('Capacity Utilization & Holiday Forecast', 'infra', 'Hybrid Cloud Compute: Utilization & Holiday Forecast', only=None, hcc=True, rows=[('Calculation_KYN_UTIL_ALL', 'Max')], cols=[(ADJ, 'Week-Trunc')], mark='Line',
-        color=('Record Type', 'None'), filters=INFRA_F, refline=(('Calculation_KYN_UTIL_ALL', 'Max'), 0.75, 'Headroom target 75%'), extra_filters=WIN('Calculation_KYN_WIN_F'), color_map=REC_COLORS),
-  Sheet('Virtual Server Capacity Plan', 'infra', 'Virtual Servers Needed at Peak vs 40 Provisioned (Hybrid Cloud Compute)', only=None, hcc=True, rows=[('Virtual Servers Required', 'Max')], cols=[(ADJ, 'Week-Trunc')], mark='Line',
+  Sheet('Capacity Utilization & Holiday Forecast', 'infra', 'Hybrid Cloud Compute: Utilization & Holiday Forecast', only=None, hcc=False, rows=[('Calculation_KYN_HCC_UTIL', 'Max')], cols=[(ADJ, 'Week-Trunc')], mark='Line',
+        color=('Record Type', 'None'), filters=INFRA_F, refline=(('Calculation_KYN_HCC_UTIL', 'Max'), 0.75, 'Headroom target 75%'), extra_filters=WIN('Calculation_KYN_WIN_F'), color_map=REC_COLORS),
+  Sheet('Virtual Server Capacity Plan', 'infra', 'Virtual Servers Needed at Peak vs 40 Provisioned (Hybrid Cloud Compute)', only=None, hcc=False, rows=[('Virtual Servers Required', 'Max')], cols=[(ADJ, 'Week-Trunc')], mark='Line',
         color=('Record Type', 'None'), filters=INFRA_F, refline=(('Virtual Servers Required', 'Max'), 40, 'Provisioned: 40'), extra_filters=WIN('Calculation_KYN_WIN_F'), color_map=REC_COLORS),
   Sheet('Mainframe MIPS Consumption', 'infra', 'Mainframe Processing: MIPS Consumed', [('MIPS Consumed', 'Avg')], [(ADJ, 'Month-Trunc')], 'Area', filters=INFRA_F,
         refline=(('MIPS Consumed', 'Avg'), 5200, 'Installed capacity 5,200 MIPS'), extra_filters=WIN('Calculation_KYN_WIN_A'), color=('Service Tower', 'None')),
@@ -264,8 +271,8 @@ for dn, names in [(D1, [s.name for s in infra_sheets]), (D2, [s.name for s in to
     windows += f"<window class='dashboard' maximized='true' name='{q(dn)}'><viewpoints>{vps}</viewpoints><active id='-1' />{sid()}</window>"
 
 twb = f"""<?xml version='1.0' encoding='utf-8' ?>
-<!-- build 20262.26.0528.2205 -->
-<workbook original-version='18.1' source-build='2026.2.0 (20262.26.0528.2205)' source-platform='mac' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+<!-- build 20263.26.1201.1541                               -->
+<workbook original-version='18.1' source-build='2026.3.0 (20263.26.1009.0417)' source-platform='mac' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
   <document-format-change-manifest><SheetIdentifierTracking /><SortTagCleanup /><WindowsPersistSimpleIdentifiers /></document-format-change-manifest>
   <preferences />
   <datasources>{datasource_xml('infra')}{datasource_xml('tok')}</datasources>
