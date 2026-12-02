@@ -4,9 +4,10 @@ const { createSlackUsers } = require('../server/lib/slackUsers.cjs');
 const { createSlackClient } = require('../server/lib/slack.cjs');
 
 const quiet = { log() {}, warn() {} };
+const iso = { file: null, fromEnv: null }; // never touch the real data/slack-user-tokens.json
 
 test('authorize URL asks for user scopes and a signed state bound to the portal user', () => {
-  const su = createSlackUsers({ clientId: 'CID', clientSecret: 'S', sessionSecret: 'x'.repeat(40), log: quiet });
+  const su = createSlackUsers({ clientId: 'CID', clientSecret: 'S', sessionSecret: 'x'.repeat(40), log: quiet, ...iso });
   const u = new URL(su.authorizeUrl({ portalUserId: 'u-northstar', redirectUri: 'https://app.test/api/slack/oauth/callback' }));
   assert.strictEqual(u.searchParams.get('client_id'), 'CID');
   assert.strictEqual(u.searchParams.get('user_scope'), 'chat:write,im:write,users:read');
@@ -20,7 +21,7 @@ test('sign-in as the wrong Slack account is refused; the right one is stored and
     if (url.includes('api.heroku.com')) return { ok: true };
     throw new Error(`unexpected ${url}`);
   };
-  const mk = (email) => createSlackUsers({ clientId: 'C', clientSecret: 'S', sessionSecret: 'y'.repeat(40), fetchImpl: fake(email), log: quiet });
+  const mk = (email) => createSlackUsers({ clientId: 'C', clientSecret: 'S', sessionSecret: 'y'.repeat(40), fetchImpl: fake(email), log: quiet, ...iso });
   const redirectUri = 'https://app.test/cb';
   const wrong = mk('someone.else@x.com');
   const state1 = new URL(wrong.authorizeUrl({ portalUserId: 'u-northstar', redirectUri })).searchParams.get('state');

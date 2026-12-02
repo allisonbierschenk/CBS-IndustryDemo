@@ -15,7 +15,7 @@ const path = require('path');
 const USER_SCOPES = ['chat:write', 'im:write', 'users:read'];
 const FILE = path.join(__dirname, '..', '..', 'data', 'slack-user-tokens.json');
 
-function createSlackUsers({ clientId, clientSecret, sessionSecret, herokuApiKey, herokuApp, fetchImpl = fetch, log = console }) {
+function createSlackUsers({ clientId, clientSecret, sessionSecret, herokuApiKey, herokuApp, fetchImpl = fetch, log = console, file = FILE, fromEnv = process.env.SLACK_USER_TOKENS }) {
   const configured = Boolean(clientId && clientSecret);
   const key = crypto.createHash('sha256').update(`slack-user-tokens:${sessionSecret}`).digest();
 
@@ -42,14 +42,16 @@ function createSlackUsers({ clientId, clientSecret, sessionSecret, herokuApiKey,
       log.warn(`⚠ Slack: couldn't read connected users from ${from} (${e.message}); they'll need to connect again.`);
     }
   };
-  if (process.env.SLACK_USER_TOKENS) load(process.env.SLACK_USER_TOKENS, 'SLACK_USER_TOKENS');
-  else if (fs.existsSync(FILE)) load(fs.readFileSync(FILE, 'utf8').trim(), FILE);
+  if (fromEnv) load(fromEnv, 'SLACK_USER_TOKENS');
+  else if (file && fs.existsSync(file)) load(fs.readFileSync(file, 'utf8').trim(), file);
 
   async function persist() {
     const blob = seal(tokens);
     try {
-      fs.mkdirSync(path.dirname(FILE), { recursive: true });
-      fs.writeFileSync(FILE, blob);
+      if (file) {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, blob);
+      }
     } catch {
       /* read-only FS: fine on Heroku */
     }

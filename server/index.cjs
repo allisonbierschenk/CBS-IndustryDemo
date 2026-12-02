@@ -634,7 +634,15 @@ function transcriptFor(agent, conversationId, userId) {
 }
 
 // ── Connect Slack (sign in once so Direct messages are sent as you) ─────────
-const slackRedirect = (req) => process.env.SLACK_REDIRECT_URI || `${req.protocol}://${req.get('host')}/api/slack/oauth/callback`;
+// The address Slack sends the browser back to after sign-in. It must match a Redirect URL saved on the Slack app
+// exactly. In dev, Vite proxies /api to 127.0.0.1:<API port>, so req.get('host') is "127.0.0.1:3000" while the app
+// has "localhost:3000" saved (verified 2026-12-01: Slack rejected http://127.0.0.1:3000/api/slack/oauth/callback).
+// So locally always use localhost:<API port>; in production use the request's own host. SLACK_REDIRECT_URI overrides.
+const slackRedirect = (req) => {
+  if (process.env.SLACK_REDIRECT_URI) return process.env.SLACK_REDIRECT_URI;
+  const host = env.production ? req.get('host') : `localhost:${env.port}`;
+  return `${env.production ? req.protocol : 'http'}://${host}/api/slack/oauth/callback`;
+};
 app.get('/api/slack/connect', requireUser, (req, res) => {
   if (!slackUsers.configured) return res.status(503).send('Slack sign-in isn’t set up on this server (SLACK_CLIENT_ID / SLACK_CLIENT_SECRET).');
   const back = /^\/[A-Za-z0-9/_\-?=&%.]*$/.test(String(req.query.back || '')) ? req.query.back : '/';
