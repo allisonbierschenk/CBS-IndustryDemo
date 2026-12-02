@@ -28,8 +28,14 @@ test('sign-in as the wrong Slack account is refused; the right one is stored and
   const redirectUri = 'https://app.test/cb';
   const wrong = mk('UOTHER', 'Jennifer Hynes');
   const state1 = new URL(wrong.authorizeUrl({ portalUserId: 'u-northstar', redirectUri })).searchParams.get('state');
-  await assert.rejects(wrong.complete({ code: 'c', state: state1, redirectUri, expect: dana }), /signed in to Slack as Jennifer Hynes, but this portal user is Dana Whitfield/);
+  await assert.rejects(wrong.complete({ code: 'c', state: state1, redirectUri, expect: dana }), /signed in to Slack as Jennifer Hynes\. To connect Dana Whitfield, sign out of Slack first/);
   assert.strictEqual(wrong.tokenFor('u-northstar'), null);
+  // Signed in as a DIFFERENT persona: kept for that persona, not thrown away.
+  const asMarcus = mk('UMARCUS', 'Marcus Bell');
+  const st = new URL(asMarcus.authorizeUrl({ portalUserId: 'u-northstar', redirectUri })).searchParams.get('state');
+  await assert.rejects(asMarcus.complete({ code: 'c', state: st, redirectUri, expect: dana, ownerOf: async (id) => (id === 'UMARCUS' ? 'u-meridian' : null) }), /now connected for Marcus Bell/);
+  assert.strictEqual(asMarcus.tokenFor('u-meridian'), 'xoxp-UMARCUS');
+  assert.strictEqual(asMarcus.tokenFor('u-northstar'), null);
 
   const right = mk('UDANA', 'Dana Whitfield');
   const state2 = new URL(right.authorizeUrl({ portalUserId: 'u-northstar', redirectUri })).searchParams.get('state');

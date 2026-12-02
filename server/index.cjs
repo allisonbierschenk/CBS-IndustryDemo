@@ -655,13 +655,25 @@ app.get('/api/slack/oauth/callback', requireUser, async (req, res) => {
     // This persona's own Slack account, looked up with the app's token (which can see emails).
     const expect = await slack.resolveUser(req.user.slackEmail || req.user.email).catch(() => null);
     if (!expect) return page('Not in Slack yet', `${req.user.name} has no Slack account in this workspace (${(req.user.slackEmail || req.user.email).replace(/[<>&]/g, '')}).`);
-    const r = await slackUsers.complete({ code: req.query.code, state: req.query.state, redirectUri: slackRedirect(req), expect });
+    // If Slack is signed in as another persona, keep that sign-in for them (looked up by Slack user ID).
+    const ownerOf = async (slackUserId) => {
+      for (const u of store.users) {
+        const su = await slack.resolveUser(u.slackEmail || u.email).catch(() => null);
+        if (su?.id === slackUserId) return u.id;
+      }
+      return null;
+    };
+    const r = await slackUsers.complete({ code: req.query.code, state: req.query.state, redirectUri: slackRedirect(req), expect, ownerOf });
     if (r.portalUserId !== req.user.id) return page('Wrong portal user', 'This sign-in was started by a different portal user. Start again from the portal.');
     console.log(`✓ Slack connected: ${req.user.email} as ${r.slackName}`);
     activity.record(req.user, req.tenant, 'slack-connect', { slackName: r.slackName });
     res.redirect(`${r.returnTo}${r.returnTo.includes('?') ? '&' : '?'}slack=connected`);
   } catch (e) {
     console.warn('slack connect failed:', e.message);
+    if (e.wrongAccount) {
+      const ws = (await slack.call('auth.test', {}).catch(() => ({}))).url || 'https://slack.com/';
+      return res.type('html').send(`<!doctype html><meta charset="utf-8"><title>Sign out of Slack first</title><body style="font:15px system-ui;max-width:520px;margin:12vh auto;padding:0 20px"><h2>Sign out of Slack first</h2><p>${e.message.replace(/[<>&]/g, '')}</p><p><a href="${ws}signout" target="_blank" rel="noreferrer">Sign out of Slack</a> &nbsp;·&nbsp; <a href="/">Back to the portal</a></p>`);
+    }
     page('Couldn’t connect Slack', e.message.replace(/[<>&]/g, ''));
   }
 });

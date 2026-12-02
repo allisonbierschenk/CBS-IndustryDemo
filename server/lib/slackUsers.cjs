@@ -90,7 +90,9 @@ function createSlackUsers({ clientId, clientSecret, sessionSecret, herokuApiKey,
    * by Slack user ID, not email: a user token with users:read gets no email back from users.info (that needs
    * users:read.email), so an email check refused even the right account (verified 2026-12-01).
    */
-  async function complete({ code, state, redirectUri, expect }) {
+  // ownerOf(slackUserId) → portal user id whose Slack account that is (or null). Used when someone signs in to Slack
+  // as a different persona than the portal user: that sign-in is kept for the persona it belongs to instead of thrown away.
+  async function complete({ code, state, redirectUri, expect, ownerOf = async () => null }) {
     const st = verify(state);
     if (!st) throw Object.assign(new Error('This Slack sign-in link expired. Start again from the portal.'), { status: 400 });
     const res = await fetchImpl('https://slack.com/api/oauth.v2.access', {
@@ -106,8 +108,13 @@ function createSlackUsers({ clientId, clientSecret, sessionSecret, herokuApiKey,
     const signedInAs = who.user?.profile?.real_name || who.user?.name || j.authed_user.id;
     // Must be this persona's own Slack account, or Dana's DMs would come from someone else.
     if (expect?.id && j.authed_user.id !== expect.id) {
-      fetchImpl('https://slack.com/api/auth.revoke', { method: 'POST', headers: { Authorization: `Bearer ${userToken}` } }).catch(() => {});
-      throw Object.assign(new Error(`You signed in to Slack as ${signedInAs}, but this portal user is ${expect.name}. Sign out of Slack in this browser (or use a private window), sign in as ${expect.name}, then try again.`), { status: 409 });
+      // Not revoked: Slack can hand back the same token that persona already uses, so revoking could disconnect them.
+      const owner = await ownerOf(j.authed_user.id);
+      if (owner) {
+        tokens[owner] = { token: userToken, slackUserId: j.authed_user.id, slackName: signedInAs, at: new Date().toISOString() };
+        await persist();
+      }
+      throw Object.assign(new Error(`This browser is signed in to Slack as ${signedInAs}${owner ? ` (now connected for ${signedInAs})` : ''}. To connect ${expect.name}, sign out of Slack first, then try again.`), { status: 409, wrongAccount: true });
     }
     tokens[st.uid] = { token: userToken, slackUserId: j.authed_user.id, slackName: signedInAs, at: new Date().toISOString() };
     await persist();
