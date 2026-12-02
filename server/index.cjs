@@ -738,9 +738,12 @@ app.post('/api/slack/conversation', requireUser, async (req, res) => {
     const target = await slackTarget(req, destination, from);
     const { dest } = target;
     const scope = agent === 'pulse' ? (t.source && t.source !== 'all' ? `${t.source} metrics · Tableau Pulse` : 'Tableau Pulse') : 'Tableau MCP';
-    const { parent, replies } = slackLib.conversationMessages({ agent: agentName, sharedBy: req.user.name, sharerId: from?.id, client: req.tenant.clientName, scope, note, mention: dest.mention, turns: t.turns });
-    const top = await slackSend(target, from, req.user.name, parent);
-    for (const r of replies) await slackSend(target, from, req.user.name, { ...r, thread_ts: top.ts });
+    const slackMessages = slackLib.conversationMessages({ agent: agentName, sharedBy: req.user.name, sharerId: from?.id, client: req.tenant.clientName, scope, note, mention: dest.mention, turns: t.turns });
+    let top = null;
+    for (const m of slackMessages) {
+      const sent = await slackSend(target, from, req.user.name, m);
+      top = top || sent;
+    }
     const permalink = await slack.permalink(dest.channel, top.ts);
     console.log(`→ Slack: ${req.user.email} sent a ${agentName} conversation (${t.turns.length} questions) to ${dest.label}${from ? ` as <@${from.id}>` : ' (sharer not in Slack)'}`);
     activity.record(req.user, req.tenant, 'slack-share', { kind: 'conversation', agent, channel: dest.label.slice(0, 120), questions: t.turns.length });

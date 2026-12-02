@@ -24,21 +24,23 @@ test('chunk keeps every piece under the limit and loses nothing', () => {
   assert.strictEqual(parts.join('\n'), text);
 });
 
-test('conversation: parent lists questions, one threaded reply per answer, mention first', () => {
-  const { parent, replies } = conversationMessages({ agent: 'Pulse Agent', sharedBy: 'Dana', client: 'Northstar', scope: 'Tableau Pulse', note: 'FYI', mention: '<@U1>', turns: [{ question: 'Q one?', answer: 'A1' }, { question: 'Q two?', answer: '' }] });
-  assert.ok(parent.text.startsWith('<@U1> '));
-  assert.ok(parent.blocks[0].text.text.startsWith('<@U1> '));
-  assert.ok(JSON.stringify(parent.blocks).includes('1. Q one?'));
-  assert.strictEqual(replies.length, 2);
-  assert.ok(JSON.stringify(replies[1]).includes('No answer was returned'));
-  for (const m of [parent, ...replies]) assert.ok(m.blocks.length <= 50 && m.blocks.every((b) => (b.text?.text || b.elements[0].text).length <= 3000));
+test('conversation: ONE message with every question and answer, mention first, no thread', () => {
+  const msgs = conversationMessages({ agent: 'Pulse Agent', sharedBy: 'Dana', client: 'Northstar', note: 'FYI', mention: '<@U1>', turns: [{ question: 'Q one?', answer: 'A1' }, { question: 'Q two?', answer: '' }] });
+  assert.strictEqual(msgs.length, 1);
+  const [m] = msgs;
+  assert.ok(m.text.startsWith('<@U1> '));
+  assert.ok(m.blocks[0].text.text.startsWith('<@U1> '));
+  const all = JSON.stringify(m.blocks);
+  assert.ok(all.includes('Q one?') && all.includes('A1') && all.includes('Q two?') && all.includes('No answer was returned') && all.includes('FYI'));
+  assert.ok(!/thread/i.test(all));
+  assert.ok(m.blocks.length <= 50 && m.blocks.every((b) => b.type === 'divider' || (b.text?.text || b.elements[0].text).length <= 3000));
 });
 
-test('very long answers stay within Slack block limits', () => {
+test('very long answers continue in a following message (not a thread), within Slack limits', () => {
   const answer = Array.from({ length: 3000 }, (_, i) => `- point ${i} ${'y'.repeat(40)}`).join('\n');
-  const { replies } = conversationMessages({ agent: 'Data Agent', sharedBy: 'D', client: 'C', turns: [{ question: 'q', answer }] });
-  assert.ok(replies.length > 1);
-  for (const r of replies) assert.ok(r.blocks.length <= 50 && r.blocks.every((b) => b.text.text.length <= 3000));
+  const msgs = conversationMessages({ agent: 'Data Agent', sharedBy: 'D', client: 'C', turns: [{ question: 'q', answer }] });
+  assert.ok(msgs.length > 1);
+  for (const m of msgs) assert.ok(!('thread_ts' in m) && m.blocks.length <= 50 && m.blocks.every((b) => b.type === 'divider' || (b.text?.text || b.elements[0].text).length <= 3000));
 });
 
 test('selection message renders a table and counts hidden rows', () => {
@@ -72,16 +74,15 @@ test('no token = not connected', () => {
   assert.strictEqual(createSlackClient({ token: '' }).connected, false);
 });
 
-test('Needs attention: metrics in the parent, Pulse summary threaded, all within block limits', () => {
+test('Needs attention: ONE message with the metrics and on-track list, no thread', () => {
   const { attentionMessages } = require('../server/lib/slack.cjs');
   const metrics = [{ name: 'Engagement Health', source: 'Value Intelligence', issue: 'down <span data-type="number">15%</span>', expectation: 'Within range', drivers: ['Operational Transformation −31%'] }];
-  const { parent, replies } = attentionMessages({ sharedBy: 'Dana', client: 'Northstar', note: 'review', mention: '<@U1>', summary: '## Summary\n- a\n- b', metrics, onTrack: [{ name: 'Hours', note: 'flat' }], generatedAt: '2026-12-01T10:00:00Z', link: 'https://x.test/' });
-  const all = JSON.stringify(parent);
-  assert.ok(parent.text.startsWith('<@U1> '));
+  const msgs = attentionMessages({ sharedBy: 'Dana', client: 'Northstar', note: 'review', mention: '<@U1>', summary: '## Summary\n- a', metrics, onTrack: [{ name: 'Hours', note: 'flat' }], link: 'https://x.test/' });
+  assert.strictEqual(msgs.length, 1);
+  const all = JSON.stringify(msgs[0]);
+  assert.ok(msgs[0].text.startsWith('<@U1> '));
   assert.ok(all.includes('Engagement Health') && all.includes('*15%*') && all.includes('Operational Transformation') && all.includes('On track'));
-  assert.ok(!all.includes('<span'));
-  assert.strictEqual(replies.length, 1);
-  assert.ok(JSON.stringify(replies[0]).includes('*Summary*'));
+  assert.ok(!all.includes('<span') && !/thread/i.test(all));
 });
 
 test('a customer’s channels are matched from Slack’s own list by client or short name, exact names only', () => {
@@ -115,9 +116,8 @@ test('sharer in Slack: tagged in the post, and a DM becomes a group chat only wi
   const d = await withScopes.resolveDestination({ type: 'dm', person: 'pat@x.com' }, { from });
   assert.strictEqual(d.groupDm, true);
   assert.deepStrictEqual(opened, ['URECIP', 'UDANA,URECIP']);
-  const { parent } = conversationMessages({ agent: 'Pulse Agent', sharedBy: 'Dana Whitfield', sharerId: 'UDANA', client: 'Northstar', turns: [{ question: 'q', answer: 'a' }] });
-  const all = JSON.stringify(parent.blocks);
-  assert.ok(all.includes('<@UDANA> (Northstar)') && all.includes('Reply in the thread to talk with <@UDANA>'));
+  const [msg] = conversationMessages({ agent: 'Pulse Agent', sharedBy: 'Dana Whitfield', sharerId: 'UDANA', client: 'Northstar', turns: [{ question: 'q', answer: 'a' }] });
+  assert.ok(JSON.stringify(msg.blocks).includes('<@UDANA> (Northstar)'));
 });
 
 test('channel post that @mentions someone starts a group chat with the sharer and them, linking to the post', async () => {

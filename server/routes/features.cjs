@@ -234,9 +234,12 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const from = await slack.sharer(req.user.slackEmail || req.user.email);
       const target = await slackTarget(req, destination, from);
       const { dest } = target;
-      const { parent, replies } = slackLib.attentionMessages({ ...base, sharerId: from?.id, mention: dest.mention });
-      const top = await slackSend(target, from, req.user.name, parent);
-      for (const r of replies) await slackSend(target, from, req.user.name, { ...r, thread_ts: top.ts });
+      const slackMessages = slackLib.attentionMessages({ ...base, sharerId: from?.id, mention: dest.mention });
+      let top = null;
+      for (const m of slackMessages) {
+        const sent = await slackSend(target, from, req.user.name, m);
+        top = top || sent;
+      }
       const permalink = await slack.permalink(dest.channel, top.ts);
       console.log(`→ Slack: ${req.user.email} shared Needs attention (${base.metrics.length} off track) to ${dest.label}`);
       activity.record(req.user, req.tenant, 'slack-share', { kind: 'attention', channel: dest.label.slice(0, 120), metrics: base.metrics.length });

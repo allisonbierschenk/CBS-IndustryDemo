@@ -264,52 +264,38 @@ const context = (text) => ({ type: 'context', elements: [{ type: 'mrkdwn', text 
 const trunc = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s));
 
 /**
- * Messages for a whole AI conversation: one parent post (who, what, note, the questions asked) and one
- * threaded reply per question with the full answer — keeps the channel readable and long chats under limits.
- * turns: [{ question, answer }]
+ * Split blocks into messages of at most 45 blocks (Slack allows 50). Almost every share fits in one; a very long
+ * answer continues in the next message, posted straight after it (never as a thread reply).
  */
-function conversationMessages({ sharerId, agent, sharedBy, client, scope, note, mention, turns }) {
-  const n = turns.length;
-  const questions = turns.map((t, i) => `${i + 1}. ${esc(trunc(t.question, 200))}`).join('\n');
-  const intro = `${mention ? `${mention} ` : ''}${who(sharedBy, sharerId)} (${esc(client)}) shared a *${esc(agent)}* conversation`;
-  const parentBlocks = [section(intro)];
-  if (note?.trim()) parentBlocks.push(section(`>${esc(note.trim()).replace(/\n/g, '\n>')}`));
-  parentBlocks.push(section(chunk(`*${n === 1 ? 'Question' : `${n} questions`}*\n${questions}`)[0]));
-  parentBlocks.push(context(`${scope ? `${esc(scope)} · ` : ''}Full answers in the thread · ${sharerId ? `Reply in the thread to talk with <@${sharerId}>` : 'From the Apex Client Value Intelligence portal'}`));
-  const parent = { text: `${mention ? `${mention} ` : ''}${sharedBy} shared a ${agent} conversation: “${trunc(turns[0]?.question || '', 120)}”`, blocks: parentBlocks };
-
-  const replies = [];
-  turns.forEach((t, i) => {
-    const answer = toMrkdwn(t.answer) || '_No answer was returned._';
-    const blocks = [section(`*Q${i + 1}. ${esc(trunc(t.question, 400))}*`), ...chunk(answer).map(section)];
-    // A message holds at most 50 blocks; extremely long answers continue in the next reply.
-    for (let j = 0; j < blocks.length; j += 45) {
-      replies.push({ text: `Q${i + 1}. ${trunc(t.question, 150)}`, blocks: blocks.slice(j, j + 45) });
-    }
-  });
-  return { parent, replies };
+function asMessages(blocks, text) {
+  const out = [];
+  for (let i = 0; i < blocks.length; i += 45) out.push({ text: i === 0 ? text : `${text} (continued)`, blocks: blocks.slice(i, i + 45) });
+  return out;
 }
 
-/**
- * The Home page "Needs attention" summary: one post with the note, the off-track metrics (issue / expected /
- * drivers) and the on-track list; Pulse's full summary goes in the thread.
- */
-function attentionMessages({ sharerId, sharedBy, client, note, mention, summary, metrics = [], onTrack = [], generatedAt, link }) {
-  const when = generatedAt ? new Date(generatedAt).toUTCString().replace(/:\d\d GMT$/, ' UTC') : '';
+/** A whole AI conversation as one message: who shared it, their note, then each question with its full answer. */
+function conversationMessages({ sharerId, agent, sharedBy, client, note, mention, turns }) {
+  const blocks = [section(`${mention ? `${mention} ` : ''}${who(sharedBy, sharerId)} (${esc(client)}) shared a *${esc(agent)}* conversation`)];
+  if (note?.trim()) blocks.push(section(`>${esc(note.trim()).replace(/\n/g, '\n>')}`));
+  turns.forEach((t) => {
+    blocks.push({ type: 'divider' });
+    blocks.push(section(`*${esc(trunc(t.question, 400))}*`));
+    blocks.push(...chunk(toMrkdwn(t.answer) || '_No answer was returned._').map(section));
+  });
+  return asMessages(blocks, `${mention ? `${mention} ` : ''}${sharedBy} shared a ${agent} conversation: “${trunc(turns[0]?.question || '', 120)}”`);
+}
+
+/** Home "Needs attention" as one message: the note, each off-track metric, and the on-track list. */
+function attentionMessages({ sharerId, sharedBy, client, note, mention, metrics = [], onTrack = [], link }) {
   const blocks = [section(`${mention ? `${mention} ` : ''}${who(sharedBy, sharerId)} (${esc(client)}) shared *Needs attention* from their metrics`)];
   if (note?.trim()) blocks.push(section(`>${esc(note.trim()).replace(/\n/g, '\n>')}`));
-  for (const m of metrics.slice(0, 8)) {
+  for (const m of metrics.slice(0, 12)) {
     const lines = [`:small_red_triangle_down: *${esc(m.name)}*${m.source ? `  _${esc(m.source)}_` : ''}`, m.issue && `*Issue:* ${toMrkdwn(m.issue)}`, m.expectation && `*Expected:* ${toMrkdwn(m.expectation)}`, m.drivers?.length && `*Driven by:* ${esc(m.drivers.join(' · '))}`].filter(Boolean);
     blocks.push(section(chunk(lines.join('\n'))[0]));
   }
   if (onTrack.length) blocks.push(section(chunk(`:white_check_mark: *On track:* ${esc(onTrack.map((o) => `${o.name}${o.note ? ` (${o.note})` : ''}`).join(' · '))}`)[0]));
-  blocks.push(context(`Tableau Pulse${when ? ` · ${when}` : ''} · Full summary in the thread${link ? ` · <${link}|Open the portal>` : ''}`));
-  const parent = { text: `${mention ? `${mention} ` : ''}${sharedBy} shared Needs attention: ${metrics.map((m) => m.name).join(', ') || 'summary'}`, blocks: blocks.slice(0, 48) };
-  const body = toMrkdwn(summary);
-  const parts = body ? chunk(body).map(section) : [];
-  const replies = [];
-  for (let j = 0; j < parts.length; j += 45) replies.push({ text: 'Needs attention: full summary', blocks: [...(j === 0 ? [section('*Full summary from Tableau Pulse*')] : []), ...parts.slice(j, j + 45)] });
-  return { parent, replies };
+  if (link) blocks.push(context(`<${link}|Open in the portal>`));
+  return asMessages(blocks, `${mention ? `${mention} ` : ''}${sharedBy} shared Needs attention: ${metrics.map((m) => m.name).join(', ') || 'summary'}`);
 }
 
 /** Message for a chart mark selection: the note plus the selected rows as a fixed-width table. */
@@ -327,7 +313,7 @@ function selectionMessage({ sharerId, sharedBy, client, view, worksheet, note, m
   const blocks = [section(`${mention ? `${mention} ` : ''}${who(sharedBy, sharerId)} (${esc(client)}) shared a selection from *${esc(view)}*`)];
   if (note?.trim()) blocks.push(section(`>${esc(note.trim()).replace(/\n/g, '\n>')}`));
   if (cols.length && shown.length) blocks.push(section(`*${esc(worksheet)}* · ${rows.length} selected\n\`\`\`${esc(table)}\`\`\``));
-  blocks.push(context(`${more > 0 ? `+${more} more rows not shown · ` : ''}From the Apex Client Value Intelligence portal`));
+  if (more > 0) blocks.push(context(`+${more} more rows`));
   return { text: `${mention ? `${mention} ` : ''}${sharedBy} shared a selection from ${view}`, blocks };
 }
 
