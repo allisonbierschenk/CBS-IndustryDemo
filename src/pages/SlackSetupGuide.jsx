@@ -64,7 +64,7 @@ export default function SlackSetupGuide() {
                 <b>Click Connect Slack</b> — on any Share dialog, or in the account menu (top right).
               </li>
               <li>
-                <b>Sign in to Slack</b> with that person&apos;s email below. First time? Click <b>Create a password</b>; the email arrives in the abierschenk@salesforce.com inbox.
+                <b>Sign in to Slack</b> with that person&apos;s email below. Password: <code>1q2w3e4r5t</code>
               </li>
               <li>
                 <b>Go through it a second time.</b> The first pass signs you in to Slack but stops short. Back in the portal, click <b>Continue in Slack</b> (or Connect Slack again).
