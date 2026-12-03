@@ -85,7 +85,7 @@ export function PersistentEmbeds({ containerRef }) {
 }
 
 // Page each preloaded view lives on, and how its filters appear in that page's URL (?service-line=…).
-const PAGE = { valueIntelligence: '/dashboards', transportation: '/transportation' };
+const PAGE = { valueIntelligence: '/dashboards', aiUsage: '/ai-usage', transportation: '/transportation' };
 const slug = (field) => field.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /** Filters for `view` from the current URL, if the URL is that view's page — as Tableau <viz-filter> values. */

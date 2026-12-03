@@ -23,7 +23,7 @@ function ActionCard({ action, views }) {
   const [subscribe, setSubscribe] = useState(false);
   const title = views?.find((v) => v.key === action.view)?.label || 'this dashboard';
   const run = () => {
-    if (action.kind === 'contact_apex') return contact('Schedule a review', action.message || action.reason);
+    if (action.kind === 'contact_apex') return contact('Request a change', action.message || action.reason);
     if (action.kind === 'subscribe') return setSubscribe(true);
     if (action.kind === 'open_dashboard') {
       const q = new URLSearchParams(Object.entries(action.filters || {}).map(([k, v]) => [slug(k), v])).toString();
@@ -95,6 +95,17 @@ export default function DataAgentChat() {
     if (open) inputRef.current?.focus();
   }, [open]);
 
+  // Anywhere in the portal can open the Data Agent with a question: window.dispatchEvent(new CustomEvent('data-agent:ask', { detail: { question } })).
+  const pendingRef = useRef(null);
+  useEffect(() => {
+    const onAsk = (e) => {
+      pendingRef.current = String(e.detail?.question || '');
+      setOpen(true);
+    };
+    window.addEventListener('data-agent:ask', onAsk);
+    return () => window.removeEventListener('data-agent:ask', onAsk);
+  }, []);
+
   // Click (or tap) anywhere outside the panel collapses it, and so does Escape. Not while a dialog opened from the
   // panel is up (Share, Subscribe, Contact Apex) or for clicks inside one, or inside the "i" popover: those sit
   // outside the panel in the DOM but belong to it.
@@ -152,6 +163,21 @@ export default function DataAgentChat() {
   const limit = prep?.maxQuestions || 3;
   const asked = messages.filter((m) => m.role === 'user').length;
   const atLimit = asked >= limit && !loading;
+
+  // Send a question handed over by 'data-agent:ask' once the agent is ready.
+  useEffect(() => {
+    if (!pendingRef.current || !prep?.configured || prep.loading || loading) return;
+    const q = pendingRef.current;
+    pendingRef.current = null;
+    if (asked >= limit) {
+      setMessages([]);
+      setConversationId(null);
+      setInput(q);
+      return;
+    }
+    send(q);
+  }, [prep, open]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   return (
     <>

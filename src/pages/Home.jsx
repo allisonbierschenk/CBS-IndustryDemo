@@ -1,57 +1,361 @@
-// Landing page after sign-in: choose how to work — chat with the agent or use the BI dashboards.
+// Home — a personalized Apex briefing: what's happening, what needs attention, what you can do next.
+// Every number is queried live from Tableau as the signed-in user (GET /api/briefing → VizQL Data Service),
+// so row-level security applies. "Needs attention" below it is the Tableau Pulse brief over the metrics they follow.
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { api, track } from '../lib/api.js';
 import { useSession } from '../context/SessionContext.jsx';
+import { useContact } from '../context/ContactContext.jsx';
 import AttentionPanel from '../components/AttentionPanel.jsx';
+import SlackDialog from '../components/SlackDialog.jsx';
 import Icon from '../components/Icon.jsx';
+import InfoTip from '../components/InfoTip.jsx';
 
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
+const pct = (v, d = 1) => (v == null ? '—' : `${(v * 100).toFixed(d)}%`);
+const money = (v) => (v == null ? '—' : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`);
+const fmtKpi = (k) => (k.format === 'percent3' ? pct(k.value, 3) : k.format === 'percent1' ? pct(k.value, 1) : k.format === 'mips' ? `${Math.round(k.value).toLocaleString()}` : String(k.value));
+const longDate = (iso) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '');
+const monthLong = (m) => (m ? new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }) : '');
+const askAgent = (question) => window.dispatchEvent(new CustomEvent('data-agent:ask', { detail: { question } }));
 
 export default function Home() {
   const { me } = useSession();
+  const contact = useContact();
+  const [b, setB] = useState({ loading: true });
+  const [share, setShare] = useState(null);
+  const first = me.user.name.split(' ')[0];
+
+  useEffect(() => {
+    api('/api/briefing')
+      .then((d) => setB({ data: d }))
+      .catch((e) => setB({ error: e.message }));
+  }, []);
+  const d = b.data;
+  const cap = d?.capacity;
+  const ai = d?.ai;
+
+  const requestCapacity = () => {
+    track('selection-action', { action: 'capacity-request', servers: cap?.additional });
+    contact(
+      'Capacity request',
+      [
+        `Please add ${cap.additional} virtual servers to ${cap.service} before the holiday peak.`,
+        '',
+        'What the forecast shows:',
+        `• Peak utilization ${pct(cap.peakUtilization, 0)} forecast for ${longDate(cap.peakDate)} on ${cap.provisioned} servers (headroom target ${pct(cap.headroom, 0)}).`,
+        `• ${cap.required} servers keep the peak under the headroom target → ${cap.additional} additional.`,
+        cap.lastYearPeak ? `• Last year's peak reached ${pct(cap.lastYearPeak.utilization, 0)} on ${longDate(cap.lastYearPeak.date)}.` : null,
+        cap.window ? `• Needed from ${longDate(cap.window.from)} through ${longDate(cap.window.to)}.` : null,
+        '',
+        'Please confirm the change window and the cost impact.'
+      ]
+        .filter((l) => l !== null)
+        .join('\n')
+    );
+  };
+  const reviewAi = () => {
+    track('selection-action', { action: 'ai-spend-review' });
+    contact(
+      'AI usage & spend',
+      [
+        `AI token spend was ${money(ai.cost)} in ${monthLong(ai.month)} — ${pct(ai.ratio - 1, 0)} over the ${money(ai.budget)} AI budget.`,
+        ...(ai.drivers || []).map((x) => `• ${x.application} on ${x.model}: ${money(x.cost)} (${x.change >= 0 ? '+' : ''}${money(x.change)} vs the month before)`),
+        '',
+        'Can we review model routing and budgets for these applications?'
+      ].join('\n')
+    );
+  };
+  const shareCapacity = () =>
+    setShare({
+      title: 'Holiday capacity forecast',
+      what: `the ${cap.service} holiday forecast`,
+      selection: {
+        worksheet: 'Holiday capacity forecast',
+        columns: ['Service', 'Peak date', 'Peak utilization', 'Servers provisioned', 'Servers required', 'Additional'],
+        rows: [{ Service: cap.service, 'Peak date': longDate(cap.peakDate), 'Peak utilization': pct(cap.peakUtilization, 0), 'Servers provisioned': cap.provisioned, 'Servers required': cap.required, Additional: cap.additional }]
+      }
+    });
 
   return (
     <div className="container">
-      <section className="choose">
-        <div className="kicker">
-          {greeting()}, {me.user.name.split(' ')[0]}
+      <section className="brief-banner" aria-label="Briefing">
+        <div>
+          <div className="kicker">
+            {greeting()}, {first} · {me.tenant.clientName}
+          </div>
+          <h1>Here&apos;s what&apos;s happening, what needs attention, and what you can do next.</h1>
+          <p>Your Apex-managed environment{d?.asOf ? ` as of ${longDate(d.asOf)}` : ''}: data centers, mainframe, cloud, network and AI platform.</p>
         </div>
-        <h1>How would you like to explore {me.tenant.shortName}&apos;s results?</h1>
+      </section>
 
-        <div className="choose-grid">
-          <Link to="/agent" className="choice choice-agent">
+      {/* 1 · What's happening */}
+      <section className="brief-section" aria-labelledby="happening">
+        <div className="title-row">
+          <h2 id="happening">What&apos;s happening</h2>
+          <InfoTip kind="briefing" label="Where these numbers come from" />
+        </div>
+        {b.error && <div className="error-msg">{b.error}</div>}
+        <div className="brief-grid">
+          {(d?.kpis || [null, null, null, null]).map((k, i) =>
+            k ? (
+              <Link key={k.key} className="bkpi" to={k.to}>
+                <span className="bkpi-label">
+                  {k.label}
+                  <span className={`bkpi-status ${k.status}`}>{k.statusLabel}</span>
+                </span>
+                <span className="bkpi-value">
+                  {fmtKpi(k)}
+                  {k.format === 'mips' && <small style={{ fontSize: 14, fontWeight: 700, color: 'var(--muted)' }}> MIPS</small>}
+                </span>
+                <Spark points={k.trend} target={k.format === 'mips' ? null : k.target} />
+                <span className="bkpi-sub">{k.sub}</span>
+              </Link>
+            ) : (
+              <div key={i} className="bkpi attention-skel" aria-label="Loading">
+                <span />
+                <span />
+              </div>
+            )
+          )}
+        </div>
+      </section>
+
+      {/* 2 · What needs attention */}
+      <section className="brief-section" aria-labelledby="attn">
+        <h2 id="attn">What needs attention</h2>
+        <div style={{ display: 'grid', gap: 14, marginTop: 12 }}>
+          {cap && cap.additional > 0 && (
+            <article className="story">
+              <div className="story-head">
+                <div>
+                  <span className="story-tag">
+                    <Icon name="calendar" size={14} /> Holiday capacity · forecast
+                  </span>
+                  <h3>
+                    {cap.service} needs {cap.additional} more virtual servers before {longDate(cap.peakDate)}
+                  </h3>
+                </div>
+                <button className="btn btn-ghost btn-sm" onClick={shareCapacity}>
+                  <Icon name="send" />
+                  Share to Slack / Teams
+                </button>
+              </div>
+              <div className="story-body">
+                <div style={{ display: 'grid', gap: 12 }}>
+                  <p>
+                    Holiday demand is forecast to push {cap.service} — the cluster that runs your digital commerce workloads — to{' '}
+                    <b>{pct(cap.peakUtilization, 0)}</b> on {longDate(cap.peakDate)}, well above the {pct(cap.headroom, 0)} headroom target.
+                    {cap.lastYearPeak && <> Last year&apos;s peak reached {pct(cap.lastYearPeak.utilization, 0)}.</>} Adding {cap.additional} virtual servers
+                    ({cap.provisioned} → {cap.required}) keeps the peak inside the target.
+                  </p>
+                  <div className="story-facts">
+                    <div className="story-fact">
+                      <b>{pct(cap.peakUtilization, 0)}</b>
+                      <span>Forecast peak · {longDate(cap.peakDate)}</span>
+                    </div>
+                    <div className="story-fact">
+                      <b>
+                        {cap.provisioned} → {cap.required}
+                      </b>
+                      <span>Virtual servers</span>
+                    </div>
+                    <div className="story-fact">
+                      <b>+{cap.additional}</b>
+                      <span>{cap.window ? `Needed ${longDate(cap.window.from)} – ${longDate(cap.window.to)}` : 'Additional servers'}</span>
+                    </div>
+                  </div>
+                </div>
+                <CapacityChart series={cap.series} headroom={cap.headroom} />
+              </div>
+              <div className="story-actions">
+                <Link className="btn btn-lime btn-sm" to={`/agent?q=${encodeURIComponent('Why is Hybrid Cloud Compute Utilization rising, and what is driving it?')}`}>
+                  <Icon name="spark" />
+                  Explore in Tableau Pulse
+                </Link>
+                <Link className="btn btn-ghost btn-sm" to={`/dashboards?service=${encodeURIComponent(cap.service)}`}>
+                  <Icon name="dashboard" />
+                  Open the capacity dashboard
+                </Link>
+                <button className="btn btn-ghost btn-sm" onClick={() => askAgent(`How many virtual servers will ${cap.service} need for the holiday peak, and when?`)}>
+                  <Icon name="agent" />
+                  Ask the assistant
+                </button>
+                <button className="btn btn-dark btn-sm" onClick={requestCapacity}>
+                  <Icon name="mail" />
+                  Request {cap.additional} servers from Apex
+                </button>
+              </div>
+            </article>
+          )}
+
+          {ai && ai.ratio > 1 && (
+            <article className="story is-secondary">
+              <div className="story-head">
+                <div>
+                  <span className="story-tag">
+                    <Icon name="bolt" size={14} /> AI usage &amp; spend alert
+                  </span>
+                  <h3>
+                    AI token spend was {pct(ai.ratio - 1, 0)} over budget in {monthLong(ai.month)}
+                  </h3>
+                </div>
+              </div>
+              <p>
+                {money(ai.cost)} across OpenAI, Anthropic and Google against a {money(ai.budget)} budget
+                {ai.change != null && <> ({ai.change >= 0 ? 'up' : 'down'} {pct(Math.abs(ai.change), 0)} on the month before)</>}.
+                {ai.drivers?.[0] && (
+                  <>
+                    {' '}
+                    The increase is driven mostly by <b>{ai.drivers[0].application}</b> on {ai.drivers[0].model} (+{money(ai.drivers[0].change)}).
+                  </>
+                )}
+              </p>
+              <div className="story-actions">
+                {me.views.aiUsage?.entitled && (
+                  <Link className="btn btn-lime btn-sm" to="/ai-usage">
+                    <Icon name="chart" />
+                    See AI usage &amp; spend
+                  </Link>
+                )}
+                <button className="btn btn-ghost btn-sm" onClick={() => askAgent('Which application and model are driving our AI token spend increase?')}>
+                  <Icon name="agent" />
+                  Ask the assistant
+                </button>
+                <button className="btn btn-dark btn-sm" onClick={reviewAi}>
+                  <Icon name="mail" />
+                  Ask Apex for a spend review
+                </button>
+              </div>
+            </article>
+          )}
+          {b.loading && (
+            <div className="story attention-skel" aria-label="Loading">
+              <span />
+              <span />
+              <span />
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 3 · What you can do next */}
+      <section className="brief-section" aria-labelledby="next">
+        <h2 id="next">What you can do next</h2>
+        <div className="next-grid">
+          <Link to="/agent" className="next-card">
             <span className="choice-ic">
-              <Icon name="agent" />
+              <Icon name="spark" />
             </span>
-            <span className="choice-copy">
-              <b>Ask the Pulse Agent</b>
-              <span>Ask about the Pulse metrics you follow, in plain language.</span>
-            </span>
-            <span className="arrow-chip">
-              <Icon name="arrowRight" />
-            </span>
+            <b>Ask the Pulse Agent</b>
+            <span>Plain-language answers about the Tableau Pulse metrics you follow.</span>
           </Link>
-
-          <Link to="/dashboards" className="choice choice-dash">
+          <Link to="/dashboards" className="next-card">
             <span className="choice-ic">
               <Icon name="dashboard" />
             </span>
-            <span className="choice-copy">
-              <b>Open dashboards</b>
-              <span>
-                Value Intelligence
-                {me.views.transportation?.entitled ? `, ${me.views.transportation.title}` : ''} and industry benchmarks.
-              </span>
-            </span>
-            <span className="arrow-chip">
-              <Icon name="arrowRight" />
-            </span>
+            <b>Open the infrastructure dashboard</b>
+            <span>Availability, capacity forecast, mainframe and spend, filtered to your services.</span>
           </Link>
+          {me.views.aiUsage?.entitled && (
+            <Link to="/ai-usage" className="next-card">
+              <span className="choice-ic">
+                <Icon name="bolt" />
+              </span>
+              <b>Review AI usage &amp; spend</b>
+              <span>Token history by provider, model, application and business unit.</span>
+            </Link>
+          )}
+          <button className="next-card" onClick={() => contact('Request a change')}>
+            <span className="choice-ic">
+              <Icon name="mail" />
+            </span>
+            <b>Request action from Apex</b>
+            <span>Capacity, changes or a review — goes straight to your Apex team.</span>
+          </button>
         </div>
       </section>
+
       <AttentionPanel />
+      {share && <SlackDialog selection={share.selection} what={share.what} title={share.title} onClose={() => setShare(null)} />}
     </div>
+  );
+}
+
+/** Tiny trend line for a KPI tile, with an optional dashed target. */
+function Spark({ points = [], target }) {
+  const vals = points.map((p) => p.value).filter((v) => v != null);
+  if (vals.length < 2) return <svg className="spark" aria-hidden="true" />;
+  const all = target != null ? [...vals, target] : vals;
+  const lo = Math.min(...all);
+  const hi = Math.max(...all);
+  const w = 200;
+  const h = 34;
+  const y = (v) => (hi === lo ? h / 2 : h - 3 - ((v - lo) / (hi - lo)) * (h - 6));
+  const x = (i) => (i / (vals.length - 1)) * w;
+  const d = vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  return (
+    <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+      {target != null && <line x1="0" x2={w} y1={y(target)} y2={y(target)} stroke="#8f8f8f" strokeDasharray="3 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+      <path d={d} fill="none" stroke="#000" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
+      <circle cx={x(vals.length - 1)} cy={y(vals[vals.length - 1])} r="3" fill="#1f7a4d" />
+    </svg>
+  );
+}
+
+/** Hybrid Cloud Compute utilization: actual (black) then forecast (Apex green), with the headroom target. */
+function CapacityChart({ series = [], headroom = 0.75 }) {
+  if (series.length < 2) return null;
+  const w = 460;
+  const h = 170;
+  const pad = { l: 34, r: 10, t: 10, b: 22 };
+  const lo = 0.4;
+  const hi = 1;
+  const x = (i) => pad.l + (i / (series.length - 1)) * (w - pad.l - pad.r);
+  const y = (v) => pad.t + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (h - pad.t - pad.b);
+  const idxF = series.findIndex((p) => p.forecast);
+  const path = (pts, off = 0) => pts.map((p, i) => `${i ? 'L' : 'M'}${x(i + off).toFixed(1)},${y(p.value).toFixed(1)}`).join('');
+  const actual = idxF > 0 ? series.slice(0, idxF) : series;
+  const forecast = idxF > 0 ? series.slice(idxF - 1) : [];
+  const peakI = series.reduce((a, p, i) => (p.forecast && p.value > (series[a]?.value ?? -1) ? i : a), idxF);
+  const label = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const ticks = [0, Math.floor(series.length / 3), Math.floor((2 * series.length) / 3), series.length - 1];
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="Hybrid Cloud Compute utilization, actual and forecast">
+      {[0.5, 0.75, 1].map((v) => (
+        <g key={v}>
+          <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke={v === headroom ? '#8f8f8f' : '#eee'} strokeDasharray={v === headroom ? '4 3' : undefined} />
+          <text x={pad.l - 6} y={y(v) + 4} textAnchor="end" fontSize="10" fill="#8f8f8f">
+            {Math.round(v * 100)}%
+          </text>
+        </g>
+      ))}
+      <text x={pad.l + 4} y={y(headroom) - 4} textAnchor="start" fontSize="10" fill="#5c5c5c">
+        Headroom target {Math.round(headroom * 100)}%
+      </text>
+      <path d={path(actual)} fill="none" stroke="#000" strokeWidth="2" />
+      {forecast.length > 1 && <path d={path(forecast, idxF - 1)} fill="none" stroke="#1f7a4d" strokeWidth="2.4" strokeDasharray="5 3" />}
+      {peakI > 0 && (
+        <g>
+          <circle cx={x(peakI)} cy={y(series[peakI].value)} r="4.5" fill="#1f7a4d" />
+          <text x={x(peakI)} y={y(series[peakI].value) - 8} textAnchor="middle" fontSize="11" fontWeight="800" fill="#c42a14">
+            {Math.round(series[peakI].value * 100)}%
+          </text>
+        </g>
+      )}
+      {ticks.map((i) => (
+        <text key={i} x={x(i)} y={h - 6} textAnchor={i === 0 ? 'start' : i === series.length - 1 ? 'end' : 'middle'} fontSize="10" fill="#8f8f8f">
+          {label(series[i].date)}
+        </text>
+      ))}
+      {idxF > 0 && (
+        <text x={x(idxF) + 4} y={pad.t + 10} fontSize="10" fill="#c42a14" fontWeight="700">
+          Forecast →
+        </text>
+      )}
+    </svg>
   );
 }

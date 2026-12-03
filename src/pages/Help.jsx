@@ -5,20 +5,23 @@ import { useSession } from '../context/SessionContext.jsx';
 import Crumbs from '../components/Crumbs.jsx';
 
 const KPIS = [
-  ['Value Realization Rate', 'Business value delivered ÷ the business value targeted for the period. Shows how much of the agreed outcome has been achieved.'],
-  ['Value-to-Investment Ratio', 'Business value delivered ÷ consulting investment, shown as a multiplier (e.g. 3.0x = $3 of measurable value for every $1 invested).'],
-  ['Business Value Delivered', 'Total measurable financial benefit produced by your engagements — savings, revenue impact and cost avoidance agreed at baseline.'],
-  ['Hours Delivered vs. Plan', 'Consulting hours delivered ÷ hours planned for the period. Above 100% means more effort than planned; well below means delivery is behind.'],
-  ['On-Time Milestone Rate', 'Milestones completed on or before their due date ÷ milestones due in the period.'],
-  ['Consulting Investment', 'Fees invested in Apex services for the period.'],
-  ['Engagement Health', 'Overall health score of each active engagement, combining delivery, budget and outcome indicators.'],
-  ['Net Business Value', 'Business value delivered minus consulting investment, accumulated over time.']
+  ['Service Availability', 'Share of minutes each managed service was available, averaged across services. Your SLA is 99.95%; the dashboard bars show each service against it.'],
+  ['Capacity Utilization', 'Average share of provisioned capacity in use (compute, storage, network, mainframe). Apex keeps 25% headroom, so 75% is the target maximum.'],
+  ['Forecast Utilization', 'Apex’s demand forecast for the coming weeks, from seasonal history and your planned events. Shown in red after today on the capacity charts.'],
+  ['Virtual Servers Required', 'Virtual servers Hybrid Cloud Compute needs to stay under the 75% headroom target at forecast demand (40 are provisioned today).'],
+  ['Mainframe MIPS Consumed', 'Average daily MIPS used on z/OS, against 5,200 MIPS installed.'],
+  ['Mainframe Batch On-Time Rate', 'Share of batch jobs (order management, inventory, payments) completed inside their window.'],
+  ['Spend vs Budget', 'Infrastructure spend ÷ budget for the same period and service tower. Above 100% means over budget.'],
+  ['Service Incidents', 'Incidents raised across managed services; P1 = business-critical outage.'],
+  ['AI Token Spend', 'Cost of AI model tokens across OpenAI, Anthropic and Google, collected daily from each provider by MuleSoft connectors. AI Spend vs Budget compares it to each business unit’s monthly AI budget.'],
+  ['Cost per 1M Tokens', 'AI token spend ÷ millions of tokens consumed — the blended price you pay each provider for your mix of models.']
 ];
 
 export default function Help() {
   const { me } = useSession();
   const contact = useContact();
   const hasTransport = me.views.transportation?.entitled;
+  const hasAi = me.views.aiUsage?.entitled;
 
   return (
     <div className="container doc">
@@ -34,20 +37,25 @@ export default function Help() {
         <h2>Using your dashboard</h2>
         <ul>
           <li>
-            <b>Filter</b> by Service Line or Engagement Type with the filter bar above the dashboard. <b>Reset</b> returns to all
-            engagements.
+            <b>Filter</b> by Service Tower or Service with the filter bar above the dashboard. <b>Reset</b> returns to all
+            services.
           </li>
           <li>
-            <b>View an engagement</b> from the engagement cards on <Link to={{ pathname: '/dashboards', hash: '#engagements' }}>Value Intelligence</Link> — the dashboard filters to
-            that engagement.
+            <b>View a service</b> from the service cards on <Link to={{ pathname: '/dashboards', hash: '#engagements' }}>Infrastructure</Link> — the dashboard filters to
+            that service.
           </li>
           <li>
-            <b>Hover</b> any chart for exact values.
+            <b>Hover</b> any chart for exact values. On the capacity charts, black is actual and red is Apex&apos;s forecast.
           </li>
           <li>
-            <b>Year to date</b> figures compare with the same period last year. Where an engagement is newer than a year, no prior
-            period comparison is shown.
+            <b>Select marks</b> to explain them with Pulse, share them to Slack or Teams, or ask your Apex team to act.
           </li>
+          {hasAi && (
+            <li>
+              <b>AI usage &amp; spend</b>: MuleSoft connectors collect each AI provider&apos;s usage every day; Tableau keeps every
+              snapshot, so you can compare providers, track spend against budget and see which applications drive increases.
+            </li>
+          )}
           {hasTransport && (
             <li>
               <b>Transportation Optimization &amp; Savings</b>: select an invoice status to see the underlying invoices and
@@ -55,7 +63,7 @@ export default function Help() {
             </li>
           )}
           <li>
-            <b>Premium Industry Benchmarks</b> compare your results with an anonymized industry peer group
+            <b>Premium Peer Benchmarks</b> compare your services with an anonymized peer group of Apex customers
             {me.entitlements.includes('benchmarks') ? ' and are included in your subscription.' : ' and are available with a Premium subscription.'}
           </li>
         </ul>
@@ -75,7 +83,7 @@ export default function Help() {
 
       <section className="doc-section">
         <h2>Still have a question?</h2>
-        <p>Your Apex engagement team can walk through any metric or result with you.</p>
+        <p>Your Apex team can walk through any metric, forecast or service with you.</p>
         <button className="btn btn-dark" onClick={() => contact('Data or dashboard question')}>
           Contact your Apex team
         </button>

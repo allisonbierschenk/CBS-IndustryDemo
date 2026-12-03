@@ -1,6 +1,5 @@
-// Creates the AI Usage & Spend Pulse metric definitions + default metrics on "Apex - AI Usage & Spend" (as the demo
-// owner), then has every listed user follow them. Idempotent: reuses definitions with the same name.
-// Usage: node pulse_setup.cjs <repo> <owner email> <follower email> [<follower email> …]
+// Creates Apex Pulse metric definitions + default metrics on the two published data sources (as the demo owner),
+// then has Priya and Maya follow them. Idempotent: reuses definitions with the same name.
 const path=require('path');const root=process.argv[2];
 require(path.join(root,'node_modules/dotenv')).config({path:path.join(root,'.env')});
 const {mintEmbedToken}=require(path.join(root,'server/lib/jwt.cjs'));
@@ -11,7 +10,7 @@ async function session(user, attrs){
   const r=await fetch(`${S}/api/3.27/auth/signin`,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({credentials:{jwt:token,site:{contentUrl:site}}})});
   const j=await r.json(); if(!r.ok) throw new Error(user+' signin '+JSON.stringify(j));
   const cookies={};for(const c of r.headers.getSetCookie?.()||[]){const [kv]=c.split(';');const i=kv.indexOf('=');cookies[kv.slice(0,i)]=kv.slice(i+1);}
-  return {token:j.credentials.token, siteId:j.credentials.site.id, userId:j.credentials.user.id, cookies, pu:{id:user,email:user,attributes:attrs||{}}};
+  return {token:j.credentials.token, siteId:j.credentials.site.id, userId:j.credentials.user.id, cookies, pu:{id:user,email:user,attributes:attrs||{'client name':['Crestline Partners']}}};
 }
 const {createPulseClient}=require(path.join(root,'server/lib/pulse.cjs'));
 const pc=createPulseClient({server:S,site,clientId:process.env.CONNECTED_APP_CLIENT_ID,secretId:process.env.CONNECTED_APP_SECRET_ID,secretValue:process.env.CONNECTED_APP_SECRET_VALUE,attributeFor:(u)=>u.attributes||{}});
@@ -33,16 +32,26 @@ async function vdsMeta(s, luid){
 const USERS=JSON.parse(require('fs').readFileSync(path.join(root,'server/data/users.json'),'utf8')).users.reduce((a,x)=>(a[x.email]=x.attributes,a),{});
 const DEF_TYPE='application/vnd.tableau.metricqueryservice.v1.CreateDefinitionRequest+json';
 const FMT={PERCENT:'NUMBER_FORMAT_TYPE_PERCENT',CURRENCY:'NUMBER_FORMAT_TYPE_CURRENCY',NUMBER:'NUMBER_FORMAT_TYPE_NUMBER'};
-const DIMS=['Engagement Type','Service Line','Application','Provider','Model'];
+const INFRA='e883923d-885a-40da-a16d-a16723b75d00';
 const DEFS=[
- {ds:'tok',name:'AI Token Spend',field:'Cost',agg:'SUM',fmt:'CURRENCY',up:false,desc:'Spend on AI model tokens for the AI solutions Apex runs in your engagements, across OpenAI, Anthropic and Google, collected daily from each provider by MuleSoft connectors.',dims:DIMS},
- {ds:'tok',name:'AI Tokens Consumed',field:'Total Tokens',agg:'SUM',fmt:'NUMBER',up:true,desc:'Input + output tokens used by the AI solutions Apex runs in your engagements, collected daily by MuleSoft connectors.',dims:DIMS,units:['token','tokens']},
- {ds:'tok',name:'AI Hours Saved',field:'Hours Saved',agg:'SUM',fmt:'NUMBER',up:true,desc:'Analyst hours saved by the AI solutions Apex runs in your engagements.',dims:DIMS,units:['hour','hours']},
+ {ds:'infra',name:'Service Availability',field:'Availability',agg:'AVERAGE',fmt:'PERCENT',up:true,desc:'Average availability across your Apex-managed services. SLA: 99.95%.',dims:['Service Tower','Service','Location']},
+ {ds:'infra',name:'Hybrid Cloud Compute Utilization',field:'Capacity Utilization',agg:'AVERAGE',fmt:'PERCENT',up:false,desc:'Average utilization of the Hybrid Cloud Compute cluster (40 virtual servers) that runs digital commerce. Headroom target: 75%.',dims:['Location'],filter:['Service','Hybrid Cloud Compute'],goal:{name:'Headroom target',value:0.75}},
+ {ds:'infra',name:'Infrastructure Capacity Utilization',field:'Capacity Utilization',agg:'AVERAGE',fmt:'PERCENT',up:false,desc:'Average capacity utilization across compute, storage, network and mainframe. Headroom target: 75%.',dims:['Service Tower','Service','Location']},
+ {ds:'infra',name:'Mainframe MIPS Consumed',field:'MIPS Consumed',agg:'AVERAGE',fmt:'NUMBER',up:false,desc:'Average daily MIPS consumed on z/OS (installed capacity 5,200 MIPS).',dims:['Service','Location'],units:['MIPS','MIPS']},
+ {ds:'infra',name:'Mainframe Batch On-Time Rate',field:'Batch On-Time Rate',agg:'AVERAGE',fmt:'PERCENT',up:true,desc:'Share of mainframe batch jobs completed within their window.',dims:['Service']},
+ {ds:'infra',name:'Infrastructure Spend',field:'Spend',agg:'SUM',fmt:'CURRENCY',up:false,desc:'Managed-infrastructure spend. Compare against budget in the dashboard.',dims:['Service Tower','Service','Location']},
+ {ds:'infra',name:'Service Incidents',field:'Incidents',agg:'SUM',fmt:'NUMBER',up:false,desc:'Incidents across Apex-managed services.',dims:['Service Tower','Service','Location'],units:['incident','incidents']},
+ {ds:'tok',name:'AI Token Spend',field:'Cost',agg:'SUM',fmt:'CURRENCY',up:false,desc:'Spend on AI model tokens across OpenAI, Anthropic and Google, collected daily from each provider by MuleSoft connectors.',dims:['Provider','Model','Application','Business Unit']},
+ {ds:'tok',name:'AI Tokens Consumed',field:'Total Tokens',agg:'SUM',fmt:'NUMBER',up:true,desc:'Input + output tokens across AI providers, collected daily by MuleSoft connectors.',dims:['Provider','Model','Application','Business Unit'],units:['token','tokens']},
 ];
 (async()=>{
   const owner=await session(process.argv[3]);
-  const r=await fetch(`${S}/api/3.27/sites/${owner.siteId}/datasources?filter=name:eq:${encodeURIComponent(process.env.AI_DS_NAME||'Apex - AI Usage & Spend')}`,{headers:{'X-Tableau-Auth':owner.token,Accept:'application/json'}});
-  const lu={tok:(await r.json()).datasources.datasource[0].id};
+  const dsByName={};
+  for (const n of ['Apex Managed Services - Infrastructure Operations','Apex Managed Services - AI Token Usage']){
+    const r=await fetch(`${S}/api/3.27/sites/${owner.siteId}/datasources?filter=name:eq:${encodeURIComponent(n)}`,{headers:{'X-Tableau-Auth':owner.token,Accept:'application/json'}});
+    dsByName[n]=(await r.json()).datasources.datasource[0].id;
+  }
+  const lu={infra:dsByName['Apex Managed Services - Infrastructure Operations'],tok:dsByName['Apex Managed Services - AI Token Usage']};
   console.log(lu);
   const meta={};
   const fname=(k,cap)=>{const f=meta[k].find(x=>x.fieldCaption===cap); if(!f) throw new Error('no field '+cap+' in '+k); return f.fieldName;};
@@ -71,6 +80,7 @@ const DEFS=[
     const s=await session(u,USERS[u]);
     const subs=await call(s,'GET',`/pulse/subscriptions?user_id=${s.userId}&page_size=200`);
     const have=new Set((subs.subscriptions||[]).map(x=>x.metric_id));
-    for(const o of out){ if(have.has(o.metricId)) continue; try{await call(s,'POST','/pulse/subscriptions',{metric_id:o.metricId,follower:{user_id:s.userId}});console.log(u,'follows',o.name);}catch(e){console.log(u,'follow failed',o.name,e.message.slice(0,200));} }
+    const MAYA=['Service Availability','Hybrid Cloud Compute Utilization','Infrastructure Capacity Utilization','Infrastructure Spend','Service Incidents','AI Token Spend','AI Tokens Consumed'];
+    for(const o of out){ if(have.has(o.metricId)) continue; if(/maya/.test(u) && !MAYA.includes(o.name)) continue; try{await call(s,'POST','/pulse/subscriptions',{metric_id:o.metricId,follower:{user_id:s.userId}});console.log(u,'follows',o.name);}catch(e){console.log(u,'follow failed',o.name,e.message.slice(0,200));} }
   }
 })().catch(e=>{console.error(e.message);process.exit(1)});

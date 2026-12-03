@@ -1,3 +1,5 @@
+> **Apex Managed Services branch:** a fictional managed-infrastructure provider (Apex brand) with Crestline Partners as the customer: holiday capacity forecast, mainframe, availability, spend and AI token usage. See [docs/MANAGED_SERVICES.md](docs/MANAGED_SERVICES.md) for the personas, the Tableau content, the story in the data and how to rebuild it.
+
 # Apex Consulting · Client Value Intelligence Portal
 
 A Tableau Embedded industry demo for Consumer & Business Services, focused on professional services (management and technology consulting). Apex Consulting embeds Tableau dashboards and Tableau Pulse into a client portal so that five customer organizations each get a live, row-level-secured view of the value Apex delivers.
@@ -60,7 +62,6 @@ Switch user ⌥1–5 ─────── POST /api/auth/login ─▶ new sessi
 | `/dashboards` | Value Intelligence dashboard (Pulse KPIs, engagement charts, Premium benchmarks) — every customer |
 | `/dashboards#benchmarks` | Premium panel: Crestline/Vantage → "view in dashboard"; Standard → locked + upgrade request |
 | `/transportation` | Transportation Optimization & Savings — **Vantage only** (drill-down happens inside the workbook; invoice search above it) |
-| `/ai-usage` | **AI Usage & Spend** (top bar, every client): token usage, cost, AI budget and hours saved for the AI applications Apex runs in each engagement, collected daily by MuleSoft (demo data). Cards = VizQL Data Service as the user; below them the embedded native dashboard (Tableau Agent works on it). Pulse metrics *AI Token Spend*, *AI Tokens Consumed*, *AI Hours Saved* make it a source in the Pulse Agent and Needs attention; the Data Agent can query it too. See `docs/AI_USAGE.md` |
 | `/reports` | Report library: every entitled view in `library.project`, with Tableau favorites (star) |
 | `/reports/:viewId` | Any library view, embedded with the same JWT + RLS |
 | `/reports/customize/:key` | **Premium** — open an existing Apex template (dashboard or library view) in embedded web authoring and Save As your own version (`/views/` → `/authoring/`, as in the embedding playbook). Reached from **Customize** on each dashboard header |

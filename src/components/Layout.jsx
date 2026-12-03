@@ -59,7 +59,7 @@ function Footer({ clientName }) {
     <div className="container">
       <footer className="footer">
         <span>
-          © {new Date().getFullYear()} Apex Consulting · Client portal for{" "}
+          © {new Date().getFullYear()} Apex · Client portal for{" "}
           {clientName}
         </span>
         <nav className="footer-links" aria-label="Footer">

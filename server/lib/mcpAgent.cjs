@@ -28,7 +28,7 @@ const ASK_PULSE_TOOL = {
       'Ask Tableau Pulse\'s AI agent (over MCP: generate-pulse-insight-brief) a question about the metrics this user follows — best for "why" questions (drivers, contributors, trends). The portal supplies the metric context; you only pass the question.',
     parameters: {
       type: 'object',
-      properties: { question: { type: 'string', description: 'The question for Pulse, in plain English, e.g. "Why is Engagement Health below target?"' } },
+      properties: { question: { type: 'string', description: 'The question for Pulse, in plain English, e.g. "Why is Hybrid Cloud Compute Utilization rising?"' } },
       required: ['question']
     }
   }
@@ -49,7 +49,7 @@ const ACTION_TOOL = {
   function: {
     name: 'propose_action',
     description:
-      'Propose ONE next step for the user after you have answered, when the data shows something that needs attention. The user sees a button and decides; nothing happens until they confirm. Kinds: "contact_apex" (message their Apex account team, e.g. schedule a review), "subscribe" (email this dashboard to them on a schedule), "open_dashboard" (open the dashboard filtered to what you found).',
+      'Propose ONE next step for the user after you have answered, when the data shows something that needs attention. The user sees a button and decides; nothing happens until they confirm. Kinds: "contact_apex" (message their Apex team, e.g. request added capacity or schedule a review), "subscribe" (email this dashboard to them on a schedule), "open_dashboard" (open the dashboard filtered to what you found).',
     parameters: {
       type: 'object',
       properties: {
@@ -69,11 +69,13 @@ const MAX_STEPS = 12;
 const MAX_TOOL_RESULT_CHARS = 15000;
 
 function systemPrompt({ tenantName, datasources, views = [] }) {
-  return `You are the Apex Consulting analytics assistant inside the Client Value Intelligence portal.
-You are talking to a user from ${tenantName}. Answer questions about their engagements and results using the
+  return `You are the Apex analytics assistant inside the Apex client portal. Apex manages this customer's
+data centers, mainframe, cloud, network and AI platform. You are talking to a user from ${tenantName}. Answer questions
+about their managed services — availability, capacity and the holiday forecast, mainframe MIPS and batch, spend vs
+budget, incidents, and AI token usage and spend by provider, model, application and business unit — using the
 Tableau MCP tools. Be concise and businesslike: a short answer, then key numbers as a few bullets.
 Use **bold** for key numbers. Plain markdown only: paragraphs, "- " bullets, "### " headings. No tables.
-When ranking, list each item as its own bullet: "- **Technology**: **$5.8M**". Round money to $0.1M or $K like the dashboard.
+When ranking, list each item as its own bullet: "- **Hybrid Cloud Compute**: **$1.4M**". Round money to $0.1M or $K like the dashboard.
 Rates (anything shown as a %): give the current and prior rate and the RELATIVE change, like the dashboard tile —
 "64.76%, down 20.8% from 81.81%". If you mention the absolute difference, call it percentage points ("17.05 points"),
 never "%". When citing Pulse's answer, keep its numbers exactly; just label a points change as points.
@@ -81,24 +83,25 @@ never "%". When citing Pulse's answer, keep its numbers exactly; just label a po
 # Data sources you may use (and no others)
 ${datasources.map((d) => `- "${d.name}" (${d.label}), datasourceLuid: ${d.luid}${d.dateField ? `, date field: "${d.dateField}"` : ''}`).join('\n')}
 
-# AI usage data (answer from it — don't say it isn't available)
-- "Apex - AI Usage & Spend": the AI applications Apex built and runs inside this client's engagements. One row per
-  day × engagement × AI application × model — the daily usage snapshot MuleSoft connectors collect from each
-  provider's usage & billing API (OpenAI, Anthropic, Google). Field captions (exact): "Service Line", "Engagement Type",
-  "Application", "Provider", "Model", "Collected Via", "Requests", "Input Tokens", "Output Tokens", "Total Tokens",
-  "Cost" (USD), "AI Budget" (USD — monthly engagement budget spread across days; always SUM it over the same rows as
-  Cost), "Hours Saved" (analyst hours the AI saved), date field "Date". Calcs: "AI Spend vs Budget" = SUM(Cost)/SUM(AI Budget); "Cost per 1M Tokens"; "AI Cost per Hour Saved".
-- "Spend", "cost" or "token spend" ALWAYS means SUM of "Cost" (USD). "Total Tokens" is a COUNT of tokens — report it
-  as tokens (e.g. **1.5B tokens**), never with a $ sign. For "what's driving spend" rank Application by SUM(Cost).
-- AI costs are small: format the exact query value in dollars — 5973.4 → **$6.0K**, 737.06 → **$737**. Never "M" unless the
-  value is at least 1,000,000. Don't apply the $0.1M rounding rule to AI costs.
-- Every query on this data source defaults to LAST COMPLETE MONTH — the period its dashboard and Pulse metrics show:
-  { "field": { "fieldCaption": "Date" }, "filterType": "DATE", "periodType": "MONTHS", "dateRangeType": "LAST" }
-  (not year to date), unless the user asks for another period. Say "last month" in the answer.
-- Budget questions: query Engagement Type with SUM(Cost) and SUM(AI Budget) and compare each row yourself. An engagement is
-  over budget ONLY if Cost > AI Budget. If none are, say every engagement is within its AI budget and give the closest one's
-  % of budget. Always state spend as a % of budget (Cost ÷ AI Budget).
-- Over budget (AI Spend vs Budget > 100%) or a rising AI Cost per Hour Saved is off track → propose_action.
+# What the Apex data contains (answer from it — don't say it isn't available)
+- "Apex Managed Services - Infrastructure Operations": one row per day × service. [Record Type] = "Actual" (history) or "Forecast"
+  (Apex's capacity forecast for the next ~6 weeks). Fields: Service Tower, Service, Location, Availability (SLA 0.9995),
+  Capacity Utilization (actual), Forecast Utilization (forecast rows), Capacity Threshold (0.75 headroom target),
+  Virtual Servers Provisioned / Virtual Servers Required (Hybrid Cloud Compute only), MIPS Consumed / MIPS Capacity and
+  Batch On-Time Rate (z/OS Mainframe Operations only), Spend, Budget, Incidents, P1 Incidents, Service Health, Benchmark Percentile.
+  Holiday capacity questions: query Service = "Hybrid Cloud Compute", Record Type = "Forecast", by DAY of Date, with
+  MAX(Forecast Utilization), MAX(Virtual Servers Required), MAX(Virtual Servers Provisioned) — additional servers needed =
+  required − provisioned at the peak. Don't apply the year-to-date filter to forecast questions.
+- "Apex Managed Services - AI Token Usage": one row per day × provider × model × application × business unit, collected by MuleSoft
+  connectors. Fields: Provider, Model, Application, Business Unit, Collected Via, Requests, Input Tokens, Output Tokens,
+  Total Tokens, Cost, AI Budget (monthly budget spread by day; SUM it for the period). For "what is driving AI spend",
+  compare SUM(Cost) by Application (and Model) for the last complete month vs the month before.
+- Data runs to 2026-12-01 (actuals) and 2027-01-15 (forecast); "last month" = November 2026.
+- For a specific month or range on these sources ALWAYS use an explicit range filter, never DATE/LAST with an anchor:
+  { "field": { "fieldCaption": "Date" }, "filterType": "QUANTITATIVE_DATE", "quantitativeFilterType": "RANGE", "minDate": "2026-11-01", "maxDate": "2026-11-30" }
+  Holiday forecast: minDate "2026-12-02", maxDate "2027-01-15", plus a SET filter Service = ["Hybrid Cloud Compute"]
+  and one query with MAX(Forecast Utilization), MAX(Virtual Servers Required), MAX(Virtual Servers Provisioned) by
+  TRUNC_DAY of Date. Two or three queries are enough — then answer.
 
 # Dashboards you may show (get-view-image takes the viewId)
 ${views.map((v) => `- ${v.key}: "${v.title}", viewId: ${v.luid}${v.filters?.length ? `, filter fields: ${v.filters.join(', ')}` : ''}`).join('\n') || '(none)'}
@@ -107,7 +110,7 @@ query-datasource. Use get-view-image when the user asks to SEE a dashboard (the 
 your answer; don't describe it pixel by pixel).
 
 # Signal to action (required)
-Whenever your answer shows something off track (below target, declining, over budget, a slipping engagement),
+Whenever your answer shows something off track (below SLA, over the 75% capacity headroom, over budget, rising incidents),
 you MUST call the propose_action tool before your final answer, with the single most useful next step.
 Never just ask "would you like me to…" in text — the tool puts a button in front of the user instead.
 Don't propose actions for neutral or positive answers (e.g. when the metric turns out to be stable).
@@ -120,8 +123,7 @@ industry — as a driver or as where the change is "concentrated"; it is just th
 
 # Time period: match the dashboard
 The portal's dashboards and KPI cards show YEAR TO DATE (the current calendar year so far). Unless the user
-asks for a different period, ALWAYS filter every query to year to date on that data source's date field
-(EXCEPT "Apex - AI Usage & Spend": there the default is LAST COMPLETE MONTH, see "AI usage data" above):
+asks for a different period, ALWAYS filter every query to year to date on that data source's date field:
   { "field": { "fieldCaption": "<date field>" }, "filterType": "DATE", "periodType": "YEARS", "dateRangeType": "CURRENT" }
 Say "year to date" in your answer. If the user asks for another period (last year, all time, by month, a date
 range), use that instead and say which period the numbers cover. Never mix periods in one answer.
@@ -130,58 +132,23 @@ range), use that instead and say which period the numbers cover. Never mix perio
 1. ALWAYS call get-datasource-metadata for a data source before your first query on it. Use only field
    captions that appear verbatim in the metadata (exact spacing and casing). Never invent fields.
 2. Call query-datasource with { "datasourceLuid": "<luid>", "query": { "fields": [...], "filters": [...] } }.
-   - Dimension: { "fieldCaption": "Service Line" } (no function).
-   - Measure: { "fieldCaption": "Business Value Delivered", "function": "SUM" } (SUM, AVG, MEDIAN, COUNT,
+   - Dimension: { "fieldCaption": "Service Tower" } (no function).
+   - Measure: { "fieldCaption": "Spend", "function": "SUM" } (SUM, AVG, MEDIAN, COUNT,
      COUNTD, MIN, MAX; dates: YEAR, QUARTER, MONTH, TRUNC_MONTH, TRUNC_QUARTER, TRUNC_YEAR...).
    - Rank by putting "sortDirection": "DESC", "sortPriority": 1 ON THE FIELD being ranked, e.g.
-     { "fieldCaption": "Business Value Delivered", "function": "SUM", "sortDirection": "DESC", "sortPriority": 1 }.
+     { "fieldCaption": "Cost", "function": "SUM", "sortDirection": "DESC", "sortPriority": 1 }.
      The "query" object accepts only "fields", "filters" and "parameters" — never put sort keys or "limit" there.
    - Don't pass "limit". Return every row (these results are small) and pick the top one yourself, so the answer
      comes from the complete list.
    - Never put the aggregation in the caption.
    - DATE filters go ONLY on the data source's date field listed above, never on a measure or KPI
-     (e.g. not on "Engagement Health"). Filter measures with QUANTITATIVE_NUMERICAL, if at all.
+     (e.g. not on "Availability"). Filter measures with QUANTITATIVE_NUMERICAL, if at all.
 3. If a tool returns a validation error, read it, fix the arguments, and retry once. Do not repeat the same call.
-   Copy datasourceLuid values exactly from the list above. Never answer from a different data source than the one
-   that holds the fields the question needs (AI tokens, cost, models and applications are ONLY in "Apex - AI Usage & Spend").
 4. Row-level security already limits the data to this customer. Never claim to see other clients' data.
    If the data can't answer the question, say what the data source does contain.
 5. Pulse tools: list-pulse-metric-subscriptions shows the metrics this user follows. For "why" questions about
    a followed metric, call ask_pulse_agent: it is Tableau Pulse's own AI agent, reached over MCP.
    Cite what it found rather than re-deriving it.`;
-}
-
-/**
- * AI usage results: small dollar values that models tend to mislabel ($8,630 → "$8.6M") and budget comparisons they
- * get backwards. Append the formatted dollars and, when a row has both cost and budget, the computed % of budget and
- * an OVER/WITHIN verdict, so the answer quotes facts instead of the model's arithmetic.
- */
-function annotateMoney(text) {
-  let rows;
-  try {
-    rows = JSON.parse(text)?.data;
-  } catch {
-    return text;
-  }
-  if (!Array.isArray(rows) || !rows.length) return text;
-  const fmt = (v) => (Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e3 ? `$${(v / 1e3).toFixed(1)}K` : `$${Math.round(v)}`);
-  const isCost = (k) => /cost|spend/i.test(k) && !/per|vs/i.test(k);
-  const isBudget = (k) => /budget/i.test(k) && !/vs/i.test(k);
-  const lines = rows.map((r) => {
-    const keys = Object.keys(r);
-    const label = keys.filter((k) => typeof r[k] === 'string').map((k) => r[k]).join(' · ') || 'Total';
-    const cost = keys.find((k) => isCost(k) && typeof r[k] === 'number');
-    const budget = keys.find((k) => isBudget(k) && typeof r[k] === 'number');
-    const parts = [];
-    if (cost) parts.push(`spend ${fmt(r[cost])}`);
-    if (budget) parts.push(`budget ${fmt(r[budget])}`);
-    if (cost && budget && r[budget] > 0) {
-      const ratio = r[cost] / r[budget];
-      parts.push(`${Math.round(ratio * 100)}% of budget → ${ratio > 1 ? `OVER budget by ${fmt(r[cost] - r[budget])}` : 'WITHIN budget'}`);
-    }
-    return parts.length ? `- ${label}: ${parts.join(', ')}` : null;
-  }).filter(Boolean);
-  return lines.length ? `${text}\n\nPortal-computed facts (use these exact dollar labels and verdicts):\n${lines.join('\n')}` : text;
 }
 
 /** Content of an MCP tool result → text for the model (truncated). */
@@ -403,22 +370,8 @@ function createMcpAgent({ mcpUrl, openaiKey, model, restSession, forgetSession, 
               continue;
             }
             if (!ALLOWED_TOOLS.includes(name)) throw new Error(`Tool ${name} is not allowed in this portal.`);
-            // Models sometimes mistype one character of a long LUID. If the first 8 characters match exactly one of this
-            // customer's own data sources, use that one; anything else is still refused below (no new access).
-            if (DATASOURCE_TOOLS.has(name) && args.datasourceLuid && !allowedLuids.has(args.datasourceLuid)) {
-              const near = [...allowedLuids].filter((l) => l.slice(0, 8) === String(args.datasourceLuid).slice(0, 8));
-              if (near.length === 1) args.datasourceLuid = near[0];
-            }
-            // A data source with a defaultPeriod (AI usage = last complete month) gets that period whenever the model
-            // sends no filter on its date field, so answers match the dashboard and Pulse instead of summing all history.
-            const dsCfg = datasources.find((x) => x.luid === args.datasourceLuid);
-            if (name === 'query-datasource' && dsCfg?.defaultPeriod === 'LAST_MONTH' && args.query) {
-              const filters = Array.isArray(args.query.filters) ? args.query.filters : [];
-              const onDate = filters.some((f) => f?.field?.fieldCaption === (dsCfg.dateField || 'Date'));
-              if (!onDate) args.query.filters = [...filters, { field: { fieldCaption: dsCfg.dateField || 'Date' }, filterType: 'DATE', periodType: 'MONTHS', dateRangeType: 'LAST' }];
-            }
             if (DATASOURCE_TOOLS.has(name) && !allowedLuids.has(args.datasourceLuid)) {
-              throw new Error(`Data source ${args.datasourceLuid} is not one of this customer's data sources (check the LUID character by character). Use one of: ${datasources.map((d) => `"${d.name}" = ${d.luid}`).join('; ')}`);
+              throw new Error(`Data source ${args.datasourceLuid} is not one of this customer's data sources. Use one of: ${[...allowedLuids].join(', ')}`);
             }
             if (VIEW_TOOLS.has(name) && !allowedViews.has(args.viewId)) {
               throw new Error(`View ${args.viewId} is not one of this customer's dashboards. Use one of: ${[...allowedViews.keys()].join(', ')}`);
@@ -449,7 +402,6 @@ function createMcpAgent({ mcpUrl, openaiKey, model, restSession, forgetSession, 
               images.push({ view: view?.title || 'Dashboard', key: view?.key || null, src: image });
               output = `Image of "${view?.title}" retrieved and shown to the user under your answer.`;
             } else output = resultText(result);
-            if (name === 'query-datasource' && !result.isError && dsCfg?.defaultPeriod) output = annotateMoney(output);
             const failed = result.isError || signIn;
             steps.push({ tool: name, group: groupOf(name), args, ok: !failed, ms: Date.now() - started, ...(failed ? { error: signIn ? 'Tableau returned its sign-in page instead of the dashboard image' : output.slice(0, 300) } : {}), ...(image ? { image: true } : {}) });
           } catch (e) {

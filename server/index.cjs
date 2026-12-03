@@ -1,4 +1,4 @@
-// Apex Consulting — Client Value Intelligence Portal (server)
+// Apex client portal (server) — built on the Apex Client Value Intelligence portal
 // Responsibilities:
 //   • Sign demo users in from the Apex user store (server/data/users.json)
 //   • Resolve tenant + entitlements server-side (Standard vs Premium, Northstar transportation)
@@ -183,6 +183,7 @@ function personaSummary(u) {
     tier: t.tier,
     demoFocus: t.demoFocus,
     hasTransportation: (t.features || []).includes('transportation'),
+    hasAiUsage: (t.features || []).includes('aiUsage'),
     story: t.presenterNotes?.story,
     owner: (u.roles || []).includes('activity') // demo owner: can run the demo reset
   };
@@ -197,7 +198,12 @@ app.get('/api/config', (req, res) => {
   });
 });
 
-app.get('/api/users', (req, res) => res.json({ personas: store.users.map(personaSummary) }));
+app.get('/api/users', (req, res) => {
+  const personas = store.visibleUsers().map(personaSummary);
+  // The demo owner (Pulse reset) may be hidden from sign-in; still expose the reset control on the login page.
+  const owner = store.users.find((u) => u.hidden && (u.roles || []).includes('activity'));
+  res.json({ personas, resetOwner: owner ? personaSummary(owner) : null });
+});
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
@@ -552,7 +558,7 @@ async function mcpViews(user, tenant) {
 /** The customer's entitled agent data sources with their LUIDs (resolved as the user). */
 async function mcpDatasources(user, tenant) {
   const list = agentScope(tenant).datasources;
-  return Promise.all(list.map(async (d) => ({ name: d.name, label: d.label, view: d.view, dateField: d.dateField, defaultPeriod: d.defaultPeriod, luid: await mcpTableau.resolveDatasource(user, d.name) })));
+  return Promise.all(list.map(async (d) => ({ name: d.name, label: d.label, view: d.view, dateField: d.dateField, luid: await mcpTableau.resolveDatasource(user, d.name) })));
 }
 
 const MCP_MAX_QUESTIONS = 3;
@@ -576,14 +582,9 @@ app.get('/api/mcp/context', requireUser, async (req, res) => {
       // its sign-in page instead of the Value Intelligence dashboard image (verified 2026-12-01, see signInImage.cjs).
       // Add it back once get-view-image returns the real dashboard.
       suggested: [
-        'Which service line delivered the most business value?',
-        // Must hold for every client. Crestline's Engagement Health isn't down, and Pulse answers "why…down" and
-        // "what's driving…" with not_enough_information for a stable metric; a trend question answers for every client
-        // (verified 2026-12-01).
-        'How is my Engagement Health trending?',
-        'Which engagement is most off track?',
-        // AI Usage & Spend data source — answers for every client (each has AI applications on several engagements).
-        'Which AI application is driving my AI token spend?'
+        'Which service had the highest capacity utilization last month?',
+        'How is my Hybrid Cloud Compute Utilization trending?',
+        'Which application is driving our AI token spend?'
       ]
     });
   } catch (e) {
@@ -804,7 +805,7 @@ app.post('/api/teams/conversation', requireUser, (req, res) => {
 // ── Messages to the Apex engagement team (contact form + Premium requests) ──
 // Demo: messages are kept in memory and written to the server log for the Apex team.
 const messages = [];
-const TOPICS = ['General question', 'Engagement update', 'Data or dashboard question', 'Schedule a review', 'Premium subscription', 'Billing'];
+const TOPICS = ['General question', 'Request a change', 'Capacity request', 'Incident or service issue', 'AI usage & spend', 'Data or dashboard question', 'Schedule a review', 'Premium subscription', 'Billing'];
 app.post('/api/messages', requireUser, (req, res) => {
   const topic = TOPICS.includes(req.body?.topic) ? req.body.topic : 'General question';
   const body = String(req.body?.message || '').trim().slice(0, 2000);
@@ -813,14 +814,14 @@ app.post('/api/messages', requireUser, (req, res) => {
   const to = req.tenant.accountManager || null;
   const entry = { ref, at: new Date().toISOString(), client: req.tenant.clientName, from: req.user.email, to: to?.email || null, topic, body };
   messages.push(entry);
-  console.log('✉ message for Apex team', entry);
+  console.log('✉ message for the Apex team', entry);
   activity.record(req.user, req.tenant, 'message', { topic, to: to?.email || '', ref });
   res.json({ ok: true, ref, topic, to });
 });
 app.get('/api/messages/topics', requireUser, (req, res) => res.json({ topics: TOPICS }));
 
 // ── Portal capabilities (library, subscriptions, attention, links, authoring, feeds, activity) ──
-require('./routes/aiUsage.cjs')(app, { store, pulse, requireUser, activity });
+require('./routes/briefing.cjs')(app, { store, pulse, requireUser, activity });
 const features = registerFeatures(app, { store, pulse, activity, requireUser, env, mintEmbedToken, mintFor, sessionSecret: env.sessionSecret, slack, slackLib, teams, slackChannelRefusal, slackTarget, slackSend });
 
 // ── React build (production) — BrowserRouter fallback to index.html ─────────
@@ -851,7 +852,7 @@ const strictPort = env.production || !!process.env.DYNO || process.env.PORT_STRI
 });
 
 function onListening() {
-  console.log(`\nApex Client Value Intelligence API → http://localhost:${env.port}`);
+  console.log(`\nApex client portal API → http://localhost:${env.port}`);
   if (!env.server || !env.clientId) console.warn('⚠ Tableau Connected App not configured — embeds will show configuration placeholders.');
   console.log('  Login: one click per demo user (no password)');
   console.log(`  JWT user attributes: every key in users.json 'attributes' (required: '${env.attributeClaim}')  ·  embed scopes: ${(env.embedScopes.length ? env.embedScopes : DEFAULT_SCOPES).join(', ')}`);

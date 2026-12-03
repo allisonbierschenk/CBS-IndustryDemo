@@ -1,5 +1,5 @@
 {
-  "_readme": "Apex portal user store. 'email' is both the portal identity and the JWT 'sub' — it must EXACTLY match a Tableau Cloud username on the site (add each as Viewer). Every entry in 'attributes' is injected into the Connected App JWT as a user attribute claim and can be read in Tableau with USERATTRIBUTE / USERATTRIBUTEINCLUDES (names are case sensitive). 'client name' must EXACTLY match [Client Name] in the data; 'subscription tier' matches [Subscription Tier] (Premium / Standard). 'service line' and 'engagement type' list exactly what the user may see and must EXACTLY match [Service Line] / [Engagement Type] in the data (a user missing either sees nothing); multiple 'client name' values span several clients. 'persona' is a display label. 'roles': ['activity'] grants the portal activity log page.",
+  "_readme": "Apex portal user store. 'email' is both the portal identity and the JWT 'sub' — it must EXACTLY match a Tableau Cloud username on the site (add each as Viewer). Every entry in 'attributes' is injected into the Connected App JWT as a user attribute claim and can be read in Tableau with USERATTRIBUTE / USERATTRIBUTEINCLUDES (names are case sensitive). 'client name' must EXACTLY match [Client Name] in the data; 'subscription tier' matches [Subscription Tier] (Premium / Standard). 'service tower' and 'service' (Apex) list exactly what the user may see and must EXACTLY match [Service Tower] / [Service] in the data (a user missing either sees nothing); multiple 'client name' values span several clients. 'persona' is a display label. 'roles': ['activity'] grants the portal activity log page.",
   "users": [
     {
       "id": "u-northstar",
@@ -25,13 +25,14 @@
         ]
       },
       "persona": "Executive",
-      "slackEmail": "abierschenk+dana.whitfield@salesforce.com"
+      "slackEmail": "abierschenk+dana.whitfield@salesforce.com",
+      "hidden": true
     },
     {
       "id": "u-crestline",
       "tenantId": "crestline",
       "name": "Priya Raman",
-      "title": "Chief Technology Officer",
+      "title": "Chief Information Officer",
       "email": "priya.raman@crestline.com",
       "attributes": {
         "client name": [
@@ -39,6 +40,21 @@
         ],
         "subscription tier": [
           "Premium"
+        ],
+        "service tower": [
+          "Applications & AI",
+          "Cloud & Infrastructure",
+          "Mainframe",
+          "Network & Security"
+        ],
+        "service": [
+          "AI Platform Services",
+          "Digital Commerce Platform",
+          "Hybrid Cloud Compute",
+          "Network & Edge",
+          "Security Operations",
+          "Storage & Backup",
+          "z/OS Mainframe Operations"
         ],
         "service line": [
           "People & Org",
@@ -79,7 +95,8 @@
         ]
       },
       "persona": "Executive",
-      "slackEmail": "abierschenk+marcus.bell@salesforce.com"
+      "slackEmail": "abierschenk+marcus.bell@salesforce.com",
+      "hidden": true
     },
     {
       "id": "u-vantage",
@@ -107,7 +124,8 @@
         ]
       },
       "persona": "Executive",
-      "slackEmail": "abierschenk+elena.ortiz@salesforce.com"
+      "slackEmail": "abierschenk+elena.ortiz@salesforce.com",
+      "hidden": true
     },
     {
       "id": "u-helix",
@@ -134,7 +152,8 @@
         ]
       },
       "persona": "Executive",
-      "slackEmail": "abierschenk+jordan.hayes@salesforce.com"
+      "slackEmail": "abierschenk+jordan.hayes@salesforce.com",
+      "hidden": true
     },
     {
       "id": "u-northstar-ops",
@@ -158,14 +177,15 @@
           "Process Optimization"
         ]
       },
-      "slackEmail": "abierschenk+sam.patel@salesforce.com"
+      "slackEmail": "abierschenk+sam.patel@salesforce.com",
+      "hidden": true
     },
     {
       "id": "u-crestline-dx",
       "tenantId": "crestline",
-      "persona": "Engagement owner",
+      "persona": "Practitioner",
       "name": "Maya Chen",
-      "title": "Digital Transformation Lead",
+      "title": "Cloud Infrastructure Manager",
       "email": "maya.chen@crestline.com",
       "attributes": {
         "client name": [
@@ -173,6 +193,16 @@
         ],
         "subscription tier": [
           "Premium"
+        ],
+        "service tower": [
+          "Cloud & Infrastructure",
+          "Applications & AI"
+        ],
+        "service": [
+          "Hybrid Cloud Compute",
+          "Storage & Backup",
+          "Digital Commerce Platform",
+          "AI Platform Services"
         ],
         "service line": [
           "Technology"
@@ -217,8 +247,10 @@
       "roles": [
         "activity"
       ],
-      "slackEmail": "abierschenk+alex.morgan@salesforce.com"
+      "slackEmail": "abierschenk+alex.morgan@salesforce.com",
+      "hidden": true
     }
   ],
-  "_slackEmail": "Optional per user: 'slackEmail' = the email of the Slack account that plays this persona (defaults to 'email'). When it matches a Slack user, shares appear under that person's name and picture, tag them, and a DM opens a group chat with them and the recipient so the conversation continues in Slack."
+  "_slackEmail": "Optional per user: 'slackEmail' = the email of the Slack account that plays this persona (defaults to 'email'). When it matches a Slack user, shares appear under that person's name and picture, tag them, and a DM opens a group chat with them and the recipient so the conversation continues in Slack.",
+  "_hidden": "Optional per user: 'hidden': true keeps the user in the store (their Tableau account, Slack mapping and Apex content still work) but leaves them off the sign-in page. The Apex demo shows only the Crestline Partners users."
 }

@@ -240,7 +240,7 @@ function CreateMetricForm({ onCreated }) {
             {(defs || []).map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
-                {d.source && d.source !== 'Value Intelligence' ? ` (${d.source})` : ''}
+                {d.source && d.source !== 'Infrastructure' ? ` (${d.source})` : ''}
               </option>
             ))}
           </select>

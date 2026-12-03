@@ -1,5 +1,5 @@
-// Value Intelligence — the client's home page: account summary, the embedded Value Intelligence
-// dashboard (KPI cards, engagement charts, Premium benchmarks), engagements and benchmark access.
+// Infrastructure (was Value Intelligence) — account summary, the embedded Infrastructure Overview dashboard
+// (holiday capacity forecast, availability, mainframe, spend vs budget, peer benchmarks), managed services and benchmark access.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { formatMonth } from '../lib/api.js';
@@ -47,7 +47,7 @@ export default function ValueIntelligence() {
   const vi = me.views.valueIntelligence;
   const early = me.relationship.monthsOfHistory <= 6;
   const opsEngagement = t.engagements.find((e) => e.analytics && me.views[e.analytics]?.entitled);
-  const engagementField = vi.filters.find((f) => /engagement/i.test(f.field))?.field;
+  const engagementField = vi.filters.find((f) => /engagement/i.test(f.field) || f.field === 'Service')?.field;
 
   // In-page anchors (#engagements, #benchmarks) from the nav, breadcrumbs and footer.
   useEffect(() => {
@@ -103,10 +103,10 @@ export default function ValueIntelligence() {
               Industry <b>{t.industry}</b>
             </span>
             <span className="fact-pill">
-              Client since <b>{formatMonth(t.clientSince)}</b>
+              Apex customer since <b>{formatMonth(t.clientSince)}</b>
             </span>
             <span className="fact-pill">
-              Active engagements <b>{t.engagements.length}</b>
+              Managed services <b>{t.engagements.length}</b>
             </span>
             {(me.scope?.narrowed || me.scope?.clients?.length > 1) && (
               <span className="fact-pill" title="Your data access, enforced by Tableau row-level security">
@@ -122,9 +122,15 @@ export default function ValueIntelligence() {
               {me.views.transportation.title}
             </Link>
           )}
-          <button className="btn btn-dark" onClick={() => contact('Schedule a review')}>
-            <Icon name="calendar" />
-            Schedule a review
+          {me.views.aiUsage?.entitled && (
+            <Link className="btn btn-ghost" to="/ai-usage">
+              <Icon name="bolt" />
+              AI usage &amp; spend
+            </Link>
+          )}
+          <button className="btn btn-dark" onClick={() => contact('Request a change')}>
+            <Icon name="mail" />
+            Request a change
           </button>
         </div>
       </section>
@@ -134,7 +140,7 @@ export default function ValueIntelligence() {
           <Icon name="calendar" />
           <div>
             <b>Early-stage relationship · {me.relationship.monthsOfHistory} months of history</b>
-            Your engagements began in {formatMonth(t.clientSince)}. Prior-period comparisons appear only where a comparable period
+            Apex began managing your services in {formatMonth(t.clientSince)}. Prior-period comparisons appear only where a comparable period
             exists; long-term value realization will become clearer as programs mature.
           </div>
         </div>
@@ -145,7 +151,7 @@ export default function ValueIntelligence() {
           <div className="viz-card-head">
             <div>
               <h3 id="vi-title">{vi.title}</h3>
-              <p>Year-to-date performance across {t.shortName}&apos;s engagements</p>
+              <p>{vi.subtitle}</p>
             </div>
             <div className="viz-meta">
               <AnalyticsAssistantButton viz={viz} />
@@ -185,8 +191,8 @@ export default function ValueIntelligence() {
       <section className="section" id="engagements" aria-labelledby="eng-title">
         <div className="section-head">
           <div>
-            <h2 className="section-title" id="eng-title">Your engagements</h2>
-            <p className="muted">Select an engagement to see it on your dashboard.</p>
+            <h2 className="section-title" id="eng-title">Services Apex manages for you</h2>
+            <p className="muted">Select a service to see it on your dashboard.</p>
           </div>
         </div>
         <EngagementCards me={me} onView={viewEngagement} />
@@ -194,13 +200,13 @@ export default function ValueIntelligence() {
 
       <section className="section" id="benchmarks" aria-labelledby="bm-title">
         <div className="section-head">
-          <h2 className="section-title" id="bm-title">Industry Performance Benchmarks</h2>
+          <h2 className="section-title" id="bm-title">Peer Infrastructure Benchmarks</h2>
         </div>
         <PremiumPanel me={me} onViewBenchmarks={scrollToDashboard} />
       </section>
 
       {/* Select marks in the dashboard → act on them; also carries the contextual deep link. */}
-      <SelectionActions viz={viz} title={vi.title} extra={contextLink} onDismissExtra={() => setContextLink(null)} pulseSource="Value Intelligence" />
+      <SelectionActions viz={viz} title={vi.title} extra={contextLink} onDismissExtra={() => setContextLink(null)} pulseSource="Infrastructure" />
     </div>
   );
 }

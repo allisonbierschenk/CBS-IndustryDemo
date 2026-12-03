@@ -7,17 +7,16 @@ import TierBadge from './TierBadge.jsx';
 
 export function Brand({ to = '/' }) {
   return (
-    <Link className="brand" to={to} aria-label="Apex Consulting home">
+    <Link className="brand" to={to} aria-label="Apex Managed Services home">
       <img src="/img/apex-mark.svg" alt="" />
       <span>
-        Apex.<small>Client Value Intelligence</small>
+        Apex.<small>Managed Services</small>
       </span>
     </Link>
   );
 }
 
 // Navigation is derived from server-resolved entitlements in /api/me.
-// Industry Benchmarks lives inside the Value Intelligence dashboard, so it's an in-page link.
 export default function TopBar() {
   const { me } = useSession();
   const contact = useContact();
@@ -33,13 +32,13 @@ export default function TopBar() {
           Pulse Agent
         </NavLink>
         <Link to="/dashboards" aria-current={onDashboards ? 'page' : undefined}>
-          Value Intelligence
+          Infrastructure
         </Link>
+        {me.views.aiUsage?.entitled && <NavLink to="/ai-usage">AI Usage &amp; Spend</NavLink>}
         {me.views.transportation?.entitled && <NavLink to="/transportation">Transportation</NavLink>}
-        {me.views.aiUsage?.entitled && <NavLink to="/ai-usage">AI Usage</NavLink>}
         <NavLink to="/reports">Reports</NavLink>
         <NavLink to="/benchmarks">
-          Industry Benchmarks
+          Peer Benchmarks
           {!me.entitlements.includes('benchmarks') && <Icon name="lock" className="lock" />}
         </NavLink>
       </nav>

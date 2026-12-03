@@ -1,15 +1,26 @@
 // Sign-in: pick a customer user. Clicking signs them in and mints their Tableau JWT.
+// Split layout: a brand panel (what the portal does) beside the persona cards.
 import { useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { api } from '../lib/api.js';
+import { api, initials } from '../lib/api.js';
 import { useSession } from '../context/SessionContext.jsx';
-import PersonaList from '../components/PersonaList.jsx';
-import { Brand } from '../components/TopBar.jsx';
+import { byCompany } from '../components/PersonaList.jsx';
+import Icon from '../components/Icon.jsx';
 import DemoReset from '../components/DemoReset.jsx';
+
+const ROLE_ICON = { Executive: 'users', Practitioner: 'grid' };
+const HIGHLIGHTS = [
+  ['calendar', 'Holiday capacity forecast', 'See the peak coming and request capacity in one click.'],
+  ['bolt', 'AI usage & spend', 'Token cost by provider, model and application — collected by MuleSoft.'],
+  ['spark', 'Tableau Pulse & agents', 'Ask in plain language; answers from your governed metrics.']
+];
 
 export default function Login() {
   const { status, signInAs } = useSession();
   const [personas, setPersonas] = useState(null);
+  const [resetOwner, setResetOwner] = useState(null);
+  const [showReset, setShowReset] = useState(false);
+  const [busy, setBusy] = useState(null);
   const [error, setError] = useState('');
   const [params] = useSearchParams();
   // Shared links land here as /login?next=<internal path>; anything else goes Home.
@@ -18,54 +29,117 @@ export default function Login() {
 
   useEffect(() => {
     api('/api/users')
-      .then((d) => setPersonas(d.personas))
+      .then((d) => {
+        setPersonas(d.personas);
+        setResetOwner(d.resetOwner || d.personas.find((p) => p.owner) || null);
+      })
       .catch((e) => setError(e.message));
   }, []);
 
-  // Every sign-in lands on the home page (agent or dashboards choice).
+  // Every sign-in lands on the home page.
   if (status === 'authenticated') return <Navigate to={next || '/'} replace />;
 
   const pick = async (p) => {
     setError('');
+    setBusy(p.userId);
     try {
       await signInAs(p, next);
     } catch (e) {
       setError(e.message);
+      setBusy(null);
     }
   };
 
   return (
     <div className="frame">
-      <div className="page">
-        <header className="topbar" style={{ gridTemplateColumns: 'auto 1fr auto' }}>
-          <Brand to="/login" />
-          <span />
-          <a className="guide-link" href="/guide" target="_blank" rel="noreferrer">
-            Demo guide ↗
-          </a>
-        </header>
-        <main className="container">
-          <section className="signin">
-            <div className="signin-card">
-              <h1>Sign in to your client portal</h1>
-              <p className="muted">Choose who you are. Each user sees only their own organization&apos;s engagements.</p>
-              {next && <div className="notice info" style={{ margin: '0 0 12px' }}>Sign in to open the shared link. You&apos;ll see it with your own data access.</div>}
-              {linkExpired && <div className="notice" style={{ margin: '0 0 12px' }}>That shared link has expired or isn&apos;t valid. Ask the sender for a new one.</div>}
-              {error && (
-                <p className="form-error" role="alert">
-                  {error}
-                </p>
-              )}
-              {!personas && !error && <div className="muted">Loading…</div>}
-              {personas && <PersonaList personas={personas} onPick={pick} />}
-            </div>
-            {/* Presenter: reset the demo's Pulse metrics before a run (runs as the demo owner). */}
-            {personas?.some((p) => p.owner) && (
-              <div style={{ marginTop: 16 }}>
-                <DemoReset owner={personas.find((p) => p.owner)} />
-              </div>
+      <div className="sx-shell">
+        <aside className="sx-brand" aria-label="Apex client portal">
+          <div className="sx-logo brand"><img src="/img/apex-mark.svg" alt="" /><span>Apex.<small>Managed Services</small></span></div>
+          <div className="sx-brand-copy">
+            <div className="sx-kicker">Client Portal</div>
+            <h1>Your managed environment, in one place.</h1>
+            <p>Data centers, mainframe, cloud, network and AI platform — what&apos;s happening, what needs attention, and what to do next.</p>
+            <ul className="sx-highlights">
+              {HIGHLIGHTS.map(([icon, title, text]) => (
+                <li key={title}>
+                  <span className="sx-hl-ic">
+                    <Icon name={icon} />
+                  </span>
+                  <span>
+                    <b>{title}</b>
+                    <span>{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="sx-foot">Apex Managed Services · Powered by Tableau</div>
+        </aside>
+
+        <main className="sx-main">
+          <div className="sx-top">
+            <a className="guide-link" href="/guide" target="_blank" rel="noreferrer">
+              Demo guide ↗
+            </a>
+          </div>
+
+          <section className="sx-signin" aria-labelledby="signin-title">
+            <h2 id="signin-title">Sign in</h2>
+            <p className="muted">Choose who you are. Each person sees only the services Apex manages within their access.</p>
+            {next && <div className="notice info">Sign in to open the shared link. You&apos;ll see it with your own data access.</div>}
+            {linkExpired && <div className="notice">That shared link has expired or isn&apos;t valid. Ask the sender for a new one.</div>}
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
             )}
+            {!personas && !error && <div className="muted">Loading…</div>}
+
+            {personas &&
+              byCompany(personas).map((c) => (
+                <div key={c.tenantId} className="sx-company">
+                  <div className="sx-co-head">
+                    <span className="sx-co-name">{c.clientName}</span>
+                    <span className="sx-co-meta">{c.industry}</span>
+                    <span className={`mini-tier ${c.tier}`}>{c.tier}</span>
+                  </div>
+                  <div className="sx-people">
+                    {c.users.map((p) => (
+                      <button key={p.userId} className="sx-person" onClick={() => pick(p)} disabled={Boolean(busy)} aria-busy={busy === p.userId || undefined}>
+                        <span className="sx-avatar">{initials(p.name)}</span>
+                        <span className="sx-person-main">
+                          <span className="sx-person-name">
+                            {p.name}
+                            <span className="sx-role">
+                              <Icon name={ROLE_ICON[p.persona] || 'users'} size={12} />
+                              {p.persona || 'Executive'}
+                            </span>
+                          </span>
+                          <span className="sx-person-title">{p.title}</span>
+                          <span className="sx-person-scope">
+                            {p.persona && p.persona !== 'Executive' ? `Sees ${p.scope.replace(`${c.clientName} · `, '')}` : 'Sees every service'}
+                          </span>
+                        </span>
+                        <span className="sx-go">{busy === p.userId ? 'Signing in…' : <Icon name="arrowRight" />}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
           </section>
+
+          {/* Presenter: reset the demo's Pulse metrics before a run (runs as the demo owner). */}
+          {resetOwner && (
+            <div className="sx-reset">
+              {showReset ? (
+                <DemoReset owner={resetOwner} />
+              ) : (
+                <button className="link-btn" onClick={() => setShowReset(true)}>
+                  Presenter: reset demo metrics
+                </button>
+              )}
+            </div>
+          )}
         </main>
       </div>
     </div>

@@ -39,17 +39,17 @@ export default function Benchmarks() {
 
   return (
     <div className="container">
-      <Crumbs items={[{ label: 'Value Intelligence', to: '/dashboards' }, { label: 'Industry Benchmarks' }]} />
+      <Crumbs items={[{ label: 'Infrastructure', to: '/dashboards' }, { label: 'Peer Benchmarks' }]} />
       <div className="page-head">
         <div>
           <div className="kicker">★ Premium</div>
           <div className="title-row">
-            <h1>Industry Benchmarks</h1>
-            <InfoTip kind="benchmarks" label="About Industry Benchmarks" />
+            <h1>Peer Infrastructure Benchmarks</h1>
+            <InfoTip kind="benchmarks" label="About Peer Benchmarks" />
           </div>
           <p className="lead">
-            How {me.tenant.shortName}’s results compare with anonymized {(state.data?.vertical?.[0] || me.tenant.industry).toLowerCase()} companies. A 70th
-            percentile means you’re ahead of 70 out of every 100 peers.
+            How each service Apex runs for {me.tenant.shortName} compares with anonymized {(state.data?.vertical?.[0] || me.tenant.industry).toLowerCase()} environments
+            Apex manages. A 70th percentile means you’re ahead of 70 out of every 100 peers.
           </p>
         </div>
       </div>
@@ -136,7 +136,7 @@ function BenchmarkBoard({ data, me }) {
             onClick={() =>
               contact(
                 'Schedule a review',
-                `We'd like an advisory session on our Industry Benchmarks: ${me.tenant.shortName} is at the ${ordinal(overall)} percentile overall; ${laggard?.name} is at the ${ordinal(Math.round(laggard?.last.v))}. What would it take to move it into the top quartile?`
+                `We'd like an advisory session on our Peer Infrastructure Benchmarks: ${me.tenant.shortName} is at the ${ordinal(overall)} percentile overall; ${laggard?.name} is at the ${ordinal(Math.round(laggard?.last.v))}. What would it take to move it into the top quartile?`
               )
             }
           >
@@ -151,7 +151,7 @@ function BenchmarkBoard({ data, me }) {
             <h3 id="bm-goals-title" className="title-row">
               Your goals <InfoTip kind="goals" label="About your goals" />
             </h3>
-            <span>Updated live · set a goal by selecting an engagement</span>
+            <span>Updated live · set a goal by selecting a service</span>
           </div>
           <div className="goal-cards">
             {goalMetrics.map((m) => (
@@ -177,7 +177,7 @@ function BenchmarkBoard({ data, me }) {
       <section className="bm-panel bm-trend">
         <div className="bm-panel-head">
           <h3>Percentile over time</h3>
-          <span>Share of anonymized peers each engagement outperforms · click a line to act on it</span>
+          <span>Share of anonymized peers each service outperforms · click a line to act on it</span>
         </div>
         <TrendChart series={series} target={(data.engagements[0]?.target ?? 0.5) * 100} onPick={(s) => setSelected(s.name)} />
       </section>
@@ -185,7 +185,7 @@ function BenchmarkBoard({ data, me }) {
       <section className="bm-panel bm-track">
         <div className="bm-panel-head">
           <h3>Where you stand</h3>
-          <span>Select an engagement to act on it · dot size = business value delivered</span>
+          <span>Select a service to act on it · dot size = spend</span>
         </div>
         <StandingTrack series={series} goals={goals} onPick={(s) => setSelected(s.name)} />
       </section>
@@ -197,16 +197,17 @@ function BenchmarkBoard({ data, me }) {
         </div>
         {latest && (
           <div className="bullet-list">
-            <Bullet label="Value Realization Rate" value={latest.vrr} target={latest.vrrTarget} />
-            <Bullet label="Engagement Health" value={latest.health} target={latest.healthTarget} />
-            <Bullet label="Cycle Time Reduction" value={latest.cycle} target={latest.cycleTarget} />
+            {/* Apex: the server maps availability → vrr, service health → health, batch on-time → cycle (see /api/benchmarks). */}
+            <Bullet label="Service Availability" value={latest.vrr} target={latest.vrrTarget} fmt={d3.format('.2%')} min={0.998} max={1} />
+            <Bullet label="Service Health" value={latest.health} target={latest.healthTarget} fmt={(v) => `${Math.round(v)}`} max={100} />
+            <Bullet label="Mainframe Batch On-Time Rate" value={latest.cycle} target={0.98} fmt={d3.format('.1%')} min={0.95} max={1} />
           </div>
         )}
       </section>
       {/* Same actions as a selection on the dashboards. */}
       <SelectionActions
-        title="Industry Benchmarks"
-        pulseSource="Value Intelligence"
+        title="Peer Benchmarks"
+        pulseSource="Infrastructure"
         selection={selected ? benchmarkSelection(series.find((x) => x.name === selected)) : null}
         onClear={() => setSelected(null)}
         actions={[{ label: 'Set a goal', icon: 'target', onClick: () => setGoalFor(selected) }]}
@@ -232,10 +233,10 @@ function BenchmarkBoard({ data, me }) {
 function benchmarkSelection(s) {
   if (!s) return null;
   return {
-    worksheet: 'Industry Benchmarks',
+    worksheet: 'Peer Benchmarks',
     count: 1,
-    columns: ['Engagement', 'Month', 'Benchmark Percentile'],
-    rows: s.pts.map((p) => ({ Engagement: s.name, Month: monthLabel(p.month), 'Benchmark Percentile': ordinal(Math.round(p.v)) })),
+    columns: ['Service', 'Month', 'Benchmark Percentile'],
+    rows: s.pts.map((p) => ({ Service: s.name, Month: monthLabel(p.month), 'Benchmark Percentile': ordinal(Math.round(p.v)) })),
     dimensions: [s.name],
     measure: null,
     question: `How is ${s.name} performing against peers, and what is driving it?`
@@ -296,7 +297,7 @@ const fmtValue = (m, v) => {
 function GoalCard({ m, onDelete }) {
   const pct = m.value == null ? 0 : Math.max(0, Math.min(1, m.upIsGood ? m.value / m.goal.value : m.goal.value / m.value));
   // Lead with what the goal is about: "Change Management Engagement Benchmark", not the metric's name.
-  const title = m.percentile ? `${m.scope ? `${m.scope} Engagement` : 'Overall'} Benchmark` : m.scope ? `${m.name} · ${m.scope}` : m.name;
+  const title = m.percentile ? `${m.scope ? `${m.scope}` : 'Overall'} Benchmark` : m.scope ? `${m.name} · ${m.scope}` : m.name;
   return (
     <div className={`goal-card${m.onTrack === false ? ' is-behind' : m.onTrack ? ' is-on' : ''}`}>
       <div className="goal-card-head">
@@ -434,7 +435,7 @@ function TrendChart({ series, target, onPick }) {
   };
   return (
     <div ref={ref} className="bm-trend-wrap" onMouseMove={onMove} onMouseLeave={() => setHover(null)} onClick={onClickChart}>
-      <svg width={w} height={h} role="img" aria-label="Benchmark percentile over time by engagement">
+      <svg width={w} height={h} role="img" aria-label="Benchmark percentile over time by service">
         <defs>
           {series.map((s, i) => (
             <linearGradient key={s.name} id={`area${i}`} x1="0" x2="0" y1="0" y2="1">
@@ -556,21 +557,22 @@ function StandingTrack({ series, goals = {}, onPick }) {
   );
 }
 
-function Bullet({ label, value, target }) {
+function Bullet({ label, value, target, fmt = d3.format('.0%'), min = 0, max, downIsGood = false }) {
   if (value == null || target == null) return null;
-  const scaleMax = Math.max(value, target) * 1.25;
-  const ahead = value >= target;
+  const scaleMax = max ?? Math.max(value, target) * 1.25;
+  const pos = (v) => Math.max(0, Math.min(100, ((v - min) / (scaleMax - min)) * 100));
+  const ahead = downIsGood ? value <= target : value >= target;
   return (
     <div className="bullet">
       <div className="bullet-head">
         <span>{label}</span>
         <b className={ahead ? 'up' : 'down'}>
-          {d3.format('.0%')(value)} <small>vs {d3.format('.0%')(target)} target</small>
+          {fmt(value)} <small>vs {fmt(target)} target</small>
         </b>
       </div>
       <div className="bullet-rail">
-        <span className="bullet-bar" style={{ width: `${(value / scaleMax) * 100}%` }} />
-        <span className="bullet-target" style={{ left: `${(target / scaleMax) * 100}%` }} />
+        <span className="bullet-bar" style={{ width: `${pos(value)}%` }} />
+        <span className="bullet-target" style={{ left: `${pos(target)}%` }} />
       </div>
     </div>
   );

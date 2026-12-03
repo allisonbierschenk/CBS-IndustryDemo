@@ -1,13 +1,12 @@
-// AI Usage & Spend — token observability for the AI applications Apex built and runs inside each client engagement.
+// AI Usage & Spend — the executive "DevBar-style" token tracking story.
 // MuleSoft connectors pull each AI provider's usage API (OpenAI, Anthropic, Google) every day and land one snapshot
-// per engagement × application × model in the "Apex - AI Usage & Spend" published data source. Each snapshot answers
+// per provider × model × application in the "Apex Managed Services - AI Token Usage" published data source. Each snapshot answers
 // "what did we use today?"; Tableau keeps every snapshot, so the same data becomes history: trends, provider
-// comparisons, AI spend vs each engagement's budget, the applications driving increases, and cost per hour saved.
-// The cards on this page are VizQL Data Service queries as the user (GET /api/ai-usage, row-level security applies);
-// below them is the embedded Tableau dashboard (Tableau Agent works on it), and three Pulse metrics watch the same data.
-// Demo data — no live connectors.
+// comparisons, spend vs budget and the applications or business units driving increases.
+// The cards on this page are queried live with VizQL Data Service as the user (GET /api/ai-usage); the dashboard
+// below is the embedded Tableau view. Mock data — no live connectors.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useSession } from '../context/SessionContext.jsx';
 import { useContact } from '../context/ContactContext.jsx';
@@ -26,17 +25,12 @@ import SubscribeButton from '../components/SubscribeButton.jsx';
 import ViewsMenu from '../components/ViewsMenu.jsx';
 import TableauViz from '../components/TableauViz.jsx';
 
-// Same provider colors as the Tableau dashboard (tableau/ai-usage/make_workbook.py).
 const PROVIDER_COLOR = { Anthropic: '#D97757', OpenAI: '#111614', Google: '#4F8A78' };
-const PROVIDERS = ['Anthropic', 'OpenAI', 'Google'];
-const money = (v) => (v == null ? '—' : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e4 ? `$${(v / 1e3).toFixed(1)}K` : `$${Math.round(v).toLocaleString()}`);
+const money = (v) => (v == null ? '—' : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e3 ? `$${(v / 1e3).toFixed(1)}K` : `$${Math.round(v).toLocaleString()}`);
 const tokens = (v) => (v >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : Math.round(v).toLocaleString());
-const pct = (v) => `${Math.round(v * 100)}%`;
-const signedPct = (v) => (v == null ? '—' : `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`);
 const monthShort = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' });
 const monthLong = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayLong = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-const total = (rows, k) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
 
 export default function AiUsage() {
   const { me } = useSession();
@@ -58,62 +52,45 @@ export default function AiUsage() {
   const d = state.data;
 
   const m = useMemo(() => {
-    if (!d?.configured || !d.history.length) return null;
+    if (!d) return null;
     const months = [...new Set(d.history.map((r) => r.month))].sort();
     const byMonth = months.map((mo) => {
       const rows = d.history.filter((r) => r.month === mo);
-      const o = { month: mo, cost: total(rows, 'cost'), tokens: total(rows, 'tokens'), hours: total(rows, 'hours'), budget: total(d.engagements.filter((e) => e.month === mo), 'budget') };
-      for (const r of rows) o[r.provider] = r.cost;
+      const o = { month: mo, cost: 0, budget: 0, tokens: 0 };
+      for (const r of rows) {
+        o[r.provider] = r.cost;
+        o.cost += r.cost;
+        o.budget += r.budget || 0;
+        o.tokens += r.tokens;
+      }
       return o;
     });
     const last = byMonth[byMonth.length - 1];
     const prev = byMonth[byMonth.length - 2];
-    const providers = PROVIDERS.map((p) => {
+    const yearAgo = byMonth[byMonth.length - 13];
+    const providers = ['Anthropic', 'OpenAI', 'Google'].map((p) => {
       const rows = d.history.filter((r) => r.provider === p && r.month === last.month);
       const prior = d.history.filter((r) => r.provider === p && r.month === prev?.month);
-      const cost = total(rows, 'cost');
-      const tk = total(rows, 'tokens');
-      const pc = total(prior, 'cost');
+      const cost = rows.reduce((a, r) => a + r.cost, 0);
+      const tk = rows.reduce((a, r) => a + r.tokens, 0);
+      const pc = prior.reduce((a, r) => a + r.cost, 0);
       return { provider: p, cost, tokens: tk, perM: tk ? cost / (tk / 1e6) : null, change: pc ? cost / pc - 1 : null };
-    }).filter((p) => p.cost > 0);
-    const engagements = d.engagements
-      .filter((r) => r.month === last.month)
-      .map((r) => {
-        const prior = d.engagements.find((x) => x.month === prev?.month && x.engagement === r.engagement);
-        return { ...r, vsBudget: r.budget ? r.cost / r.budget : null, perHour: r.hours ? r.cost / r.hours : null, priorPerHour: prior?.hours ? prior.cost / prior.hours : null };
-      })
-      .sort((a, b) => (b.vsBudget ?? 0) - (a.vsBudget ?? 0));
-    // Applications: spend change vs the month before (application × model rolled up to application).
-    const appTotals = (mo) => {
-      const map = new Map();
-      for (const r of d.apps.filter((x) => x.month === mo)) {
-        const o = map.get(r.application) || { application: r.application, engagement: r.engagement, cost: 0, tokens: 0, models: new Set() };
-        o.cost += r.cost;
-        o.tokens += r.tokens;
-        o.models.add(r.model);
-        map.set(r.application, o);
-      }
-      return map;
-    };
-    const appsNow = appTotals(last.month);
-    const appsPrev = appTotals(prev?.month);
-    const apps = [...appsNow.values()]
-      .map((a) => ({ ...a, models: [...a.models].join(' · '), change: a.cost - (appsPrev.get(a.application)?.cost || 0) }))
-      .sort((a, b) => b.cost - a.cost);
-    const over = engagements.filter((e) => e.vsBudget > 1);
-    return { months, byMonth, last, prev, providers, engagements, apps, over };
+    });
+    const appsLast = d.apps.filter((r) => r.month === last.month);
+    const appsPrev = new Map(d.apps.filter((r) => r.month === prev?.month).map((r) => [r.application, r.cost]));
+    const apps = appsLast.map((r) => ({ ...r, change: r.cost - (appsPrev.get(r.application) || 0) })).sort((a, b) => b.change - a.change);
+    return { months, byMonth, last, prev, yearAgo, providers, apps };
   }, [d]);
 
   const onMarkSelection = useCallback(() => {}, []);
   const review = () =>
     contact(
-      'Schedule a review',
+      'AI usage & spend',
       [
-        `AI token spend across our engagements was ${money(m.last.cost)} in ${monthLong(m.last.month)} against a ${money(m.last.budget)} AI budget (${pct(m.last.cost / m.last.budget)}).`,
-        ...m.over.map((e) => `• ${e.engagement}: ${money(e.cost)} vs ${money(e.budget)} budget (${pct(e.vsBudget)})`),
-        ...(m.over.length ? [] : m.apps.slice(0, 2).map((a) => `• ${a.application} (${a.engagement}): ${money(a.cost)}`)),
+        `AI token spend was ${money(m.last.cost)} in ${monthLong(m.last.month)} against a ${money(m.last.budget)} budget (${Math.round((m.last.cost / m.last.budget) * 100)}%).`,
+        ...m.apps.slice(0, 3).map((a) => `• ${a.application} (${a.businessUnit}): ${money(a.cost)}, ${a.change >= 0 ? '+' : ''}${money(a.change)} vs the month before`),
         '',
-        'Can Apex review model routing and AI budgets for these engagements?'
+        'Can Apex review model routing (e.g. moving routine Copilot traffic to a smaller model) and our AI budgets?'
       ].join('\n')
     );
 
@@ -122,52 +99,51 @@ export default function AiUsage() {
       <Crumbs items={[{ label: 'Home', to: '/' }, { label: 'AI Usage & Spend' }]} />
       <div className="page-head">
         <div>
-          <div className="kicker">AI observability · token usage &amp; spend</div>
+          <div className="kicker">Executive view · AI token tracking</div>
           <div className="title-row">
             <h1>AI Usage &amp; Spend</h1>
             <InfoTip kind="aiUsage" label="Where this data comes from" />
           </div>
           <p className="lead">
-            Token consumption, cost and hours saved for the AI applications Apex runs in {me.tenant.shortName}&apos;s engagements, across OpenAI,
-            Anthropic and Google. Collected daily through MuleSoft connectors and analyzed in Tableau.
+            Token consumption and cost across OpenAI, Anthropic and Google — every model, application and business unit — collected
+            daily through MuleSoft connectors and analyzed in Tableau.
           </p>
         </div>
         {m && (
           <button className="btn btn-dark" onClick={review}>
             <Icon name="mail" />
-            Ask Apex for an AI spend review
+            Ask Apex for a spend review
           </button>
         )}
       </div>
 
       {state.error && <div className="error-msg">{state.error}</div>}
       {state.loading && <div className="bm-panel bm-loading">Loading AI usage from Tableau…</div>}
-      {d && !d.configured && <div className="placeholder">AI usage data source isn&apos;t configured.</div>}
-      {d?.configured && !m && <div className="placeholder">No AI usage in your scope yet.</div>}
 
       {d && m && (
         <>
+          {/* How the data flows: snapshot → history */}
           <section className="brief-section" style={{ marginTop: 8 }}>
             <div className="mule-flow" aria-label="How AI usage data reaches Tableau">
               <div className="mule-step">
                 <span className="no">1 · Providers</span>
                 <b>OpenAI · Anthropic · Google</b>
-                <span>Each provider&apos;s usage &amp; billing API reports tokens, requests and cost for the AI apps in your engagements.</span>
+                <span>Each provider&apos;s usage &amp; billing API reports tokens, requests and cost.</span>
               </div>
               <div className="mule-step">
                 <span className="no">2 · MuleSoft</span>
                 <b>MuleSoft connectors</b>
-                <span>Collect a usage snapshot from each provider every day, tagged by engagement, application and model.</span>
+                <span>Collect a usage snapshot from each provider every day, tagged by model, application and business unit.</span>
               </div>
               <div className="mule-step">
                 <span className="no">3 · Governed data</span>
                 <b>Published data source</b>
-                <span>Every snapshot is kept: {m.months.length} months of history in “{d.datasource}”, with the same row-level security as your value data.</span>
+                <span>Every snapshot is kept — {d.history.length ? `${m.months.length} months` : ''} of history in “Apex Managed Services - AI Token Usage”.</span>
               </div>
               <div className="mule-step">
                 <span className="no">4 · Tableau</span>
-                <b>Pulse · Agents · Dashboard</b>
-                <span>Pulse metrics, the Pulse Agent, the Data Agent, Tableau Agent and this dashboard all read the same history.</span>
+                <b>Trends, comparisons, budgets</b>
+                <span>Pulse alerts, this dashboard and the assistant all read the same history.</span>
               </div>
             </div>
           </section>
@@ -181,23 +157,23 @@ export default function AiUsage() {
                 </span>
                 <span className="bkpi-value">{money(m.last.cost)}</span>
                 <span className="bkpi-sub">
-                  {pct(m.last.cost / m.last.budget)} of {money(m.last.budget)} AI budget · {m.prev ? `${signedPct(m.last.cost / m.prev.cost - 1)} vs ${monthShort(m.prev.month)}` : ''}
+                  {Math.round((m.last.cost / m.last.budget) * 100)}% of {money(m.last.budget)} budget
                 </span>
+              </div>
+              <div className="bkpi">
+                <span className="bkpi-label">Month over month</span>
+                <span className="bkpi-value">{m.prev ? `${m.last.cost >= m.prev.cost ? '+' : ''}${Math.round((m.last.cost / m.prev.cost - 1) * 100)}%` : '—'}</span>
+                <span className="bkpi-sub">{m.prev ? `${money(m.prev.cost)} in ${monthShort(m.prev.month)}` : ''}</span>
+              </div>
+              <div className="bkpi">
+                <span className="bkpi-label">Year over year</span>
+                <span className="bkpi-value">{m.yearAgo ? `${m.last.cost >= m.yearAgo.cost ? '+' : ''}${Math.round((m.last.cost / m.yearAgo.cost - 1) * 100)}%` : '—'}</span>
+                <span className="bkpi-sub">{m.yearAgo ? `${money(m.yearAgo.cost)} in ${monthShort(m.yearAgo.month)}` : 'Needs a year of snapshots'}</span>
               </div>
               <div className="bkpi">
                 <span className="bkpi-label">Tokens · {monthShort(m.last.month)}</span>
                 <span className="bkpi-value">{tokens(m.last.tokens)}</span>
-                <span className="bkpi-sub">{m.prev ? `${signedPct(m.last.tokens / m.prev.tokens - 1)} vs ${monthShort(m.prev.month)}` : ''}</span>
-              </div>
-              <div className="bkpi">
-                <span className="bkpi-label">Cost per 1M tokens</span>
-                <span className="bkpi-value">${(m.last.cost / (m.last.tokens / 1e6)).toFixed(2)}</span>
-                <span className="bkpi-sub">{m.prev ? `$${(m.prev.cost / (m.prev.tokens / 1e6)).toFixed(2)} in ${monthShort(m.prev.month)}` : ''}</span>
-              </div>
-              <div className="bkpi">
-                <span className="bkpi-label">Analyst hours saved</span>
-                <span className="bkpi-value">{Math.round(m.last.hours).toLocaleString()}</span>
-                <span className="bkpi-sub">${(m.last.cost / m.last.hours).toFixed(2)} of AI spend per hour saved</span>
+                <span className="bkpi-sub">{m.prev ? `${tokens(m.prev.tokens)} the month before` : ''}</span>
               </div>
             </div>
           </section>
@@ -242,19 +218,19 @@ export default function AiUsage() {
               <div className="title-row" style={{ justifyContent: 'space-between' }}>
                 <h3 style={{ margin: 0 }}>…becomes history in Tableau</h3>
                 <span className="muted" style={{ fontSize: 12 }}>
-                  {m.months.length} months of daily snapshots · monthly spend vs AI budget
+                  {m.months.length} months of daily snapshots · monthly spend vs budget
                 </span>
               </div>
               <HistoryChart rows={m.byMonth} />
               <div style={{ display: 'flex', gap: 14, fontSize: 12, marginTop: 6, flexWrap: 'wrap' }}>
-                {PROVIDERS.map((p) => (
+                {Object.entries(PROVIDER_COLOR).map(([p, c]) => (
                   <span key={p}>
-                    <span className="prov-dot" style={{ background: PROVIDER_COLOR[p] }} />
+                    <span className="prov-dot" style={{ background: c }} />
                     {p}
                   </span>
                 ))}
                 <span>
-                  <span className="prov-dot" style={{ background: 'transparent', border: '2px dashed #5e6a66' }} />
+                  <span className="prov-dot" style={{ background: 'transparent', border: '2px dashed #5c5c5c' }} />
                   AI budget
                 </span>
               </div>
@@ -262,62 +238,6 @@ export default function AiUsage() {
           </section>
 
           <section className="brief-section" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 14 }}>
-            <div className="viz-card" style={{ padding: 18 }}>
-              <h3 style={{ margin: '0 0 10px' }}>AI spend vs budget by engagement · {monthShort(m.last.month)}</h3>
-              <table className="snap-table">
-                <thead>
-                  <tr>
-                    <th>Engagement</th>
-                    <th className="num">Spend</th>
-                    <th className="num">vs budget</th>
-                    <th className="num">$ / hour saved</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {m.engagements.map((e) => (
-                    <tr key={e.engagement}>
-                      <td>
-                        {e.engagement}
-                        <div className="muted" style={{ fontSize: 11 }}>{e.serviceLine}</div>
-                      </td>
-                      <td className="num">{money(e.cost)}</td>
-                      <td className={`num ${e.vsBudget > 1 ? 'over' : ''}`}>{e.vsBudget == null ? '—' : pct(e.vsBudget)}</td>
-                      <td className={`num ${e.priorPerHour && e.perHour > e.priorPerHour * 1.1 ? 'over' : ''}`}>{e.perHour == null ? '—' : `$${e.perHour.toFixed(2)}`}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="viz-card" style={{ padding: 18 }}>
-              <h3 style={{ margin: '0 0 10px' }}>What&apos;s driving AI spend · {monthShort(m.last.month)}</h3>
-              <table className="snap-table">
-                <thead>
-                  <tr>
-                    <th>AI application</th>
-                    <th className="num">Spend</th>
-                    <th className="num">vs {m.prev ? monthShort(m.prev.month) : 'prior'}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {m.apps.map((a, i) => (
-                    <tr key={a.application}>
-                      <td style={{ fontWeight: i === 0 ? 800 : undefined }}>
-                        {a.application}
-                        <div className="muted" style={{ fontSize: 11, fontWeight: 400 }}>{a.engagement} · {a.models}</div>
-                      </td>
-                      <td className="num">{money(a.cost)}</td>
-                      <td className="num">
-                        {a.change >= 0 ? '+' : '−'}
-                        {money(Math.abs(a.change))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="brief-section">
             <div className="viz-card" style={{ padding: 18 }}>
               <h3 style={{ margin: '0 0 10px' }}>Compare providers · {monthShort(m.last.month)}</h3>
               <table className="snap-table">
@@ -338,17 +258,41 @@ export default function AiUsage() {
                         {p.provider}
                       </td>
                       <td className="num">{money(p.cost)}</td>
-                      <td className={`num ${p.change > 0.1 ? 'over' : ''}`}>{signedPct(p.change)}</td>
+                      <td className="num" style={{ color: p.change > 0.1 ? '#c42a14' : undefined, fontWeight: p.change > 0.1 ? 700 : undefined }}>
+                        {p.change == null ? '—' : `${p.change >= 0 ? '+' : ''}${Math.round(p.change * 100)}%`}
+                      </td>
                       <td className="num">{tokens(p.tokens)}</td>
                       <td className="num">{p.perM == null ? '—' : `$${p.perM.toFixed(2)}`}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <p className="muted" style={{ fontSize: 12.5, margin: '12px 0 0' }}>
-                Ask about it anywhere: the <Link to="/agent?source=AI%20usage">Pulse Agent</Link> (AI Token Spend, AI Tokens Consumed and AI Hours Saved
-                Pulse metrics), the Data Agent chat bubble, or Tableau Agent on the dashboard below.
-              </p>
+            </div>
+            <div className="viz-card" style={{ padding: 18 }}>
+              <h3 style={{ margin: '0 0 10px' }}>What&apos;s driving the increase · {monthShort(m.last.month)} vs {m.prev ? monthShort(m.prev.month) : ''}</h3>
+              <table className="snap-table">
+                <thead>
+                  <tr>
+                    <th>Application</th>
+                    <th>Business unit</th>
+                    <th className="num">Spend</th>
+                    <th className="num">Change</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {m.apps.map((a, i) => (
+                    <tr key={a.application}>
+                      <td style={{ fontWeight: i === 0 ? 800 : undefined }}>{a.application}</td>
+                      <td>{a.businessUnit}</td>
+                      <td className="num">{money(a.cost)}</td>
+                      <td className="num" style={{ color: a.change > 0 && i === 0 ? '#c42a14' : undefined, fontWeight: i === 0 ? 800 : undefined }}>
+                        {a.change >= 0 ? '+' : ''}
+                        {money(a.change)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </section>
         </>
@@ -393,15 +337,14 @@ function HistoryChart({ rows }) {
   const bw = (w - pad.l - pad.r) / rows.length;
   const y = (v) => pad.t + (1 - v / max) * (h - pad.t - pad.b);
   const order = ['Google', 'OpenAI', 'Anthropic'];
-  const step = max > 30000 ? 10000 : max > 6000 ? 2000 : 500;
-  const ticks = [0, max / 3, (2 * max) / 3].map((v) => Math.round(v / step) * step);
+  const ticks = [0, max / 3, (2 * max) / 3].map((v) => Math.round(v / 10000) * 10000);
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="Monthly AI spend by provider vs budget">
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke="#e2e9e6" />
-          <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill="#8c9893">
-            {t >= 1000 ? `$${Math.round(t / 1000)}K` : `$${t}`}
+          <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke="#eee" />
+          <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill="#8f8f8f">
+            ${Math.round(t / 1000)}K
           </text>
         </g>
       ))}
@@ -415,8 +358,8 @@ function HistoryChart({ rows }) {
               acc += v;
               return <rect key={p} x={pad.l + i * bw + 2} width={Math.max(1, bw - 4)} y={y(acc)} height={Math.max(0, y0 - y(acc))} fill={PROVIDER_COLOR[p]} opacity={i === rows.length - 1 ? 1 : 0.85} />;
             })}
-            {((i % 3 === 0 && rows.length - 1 - i >= 2) || i === rows.length - 1) && (
-              <text x={pad.l + i * bw + bw / 2} y={h - 8} textAnchor="middle" fontSize="10" fill="#8c9893">
+            {(i % 3 === 0 || i === rows.length - 1) && (
+              <text x={pad.l + i * bw + bw / 2} y={h - 8} textAnchor="middle" fontSize="10" fill="#8f8f8f">
                 {monthShort(r.month)}
               </text>
             )}
@@ -426,7 +369,7 @@ function HistoryChart({ rows }) {
       <path
         d={rows.map((r, i) => `${i ? 'L' : 'M'}${pad.l + i * bw},${y(r.budget)}H${pad.l + (i + 1) * bw}`).join('')}
         fill="none"
-        stroke="#5e6a66"
+        stroke="#5c5c5c"
         strokeWidth="1.6"
         strokeDasharray="4 3"
       />
