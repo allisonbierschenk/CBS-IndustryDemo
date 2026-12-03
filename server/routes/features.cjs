@@ -69,7 +69,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     /* no cache yet */
   }
   const saveAttention = () => require('fs').writeFile(ATTENTION_FILE, JSON.stringify(Object.fromEntries(attentionCache)), () => {});
-  const ATTENTION_FORMAT = 15; // bump when the cached shape changes so old entries are ignored
+  const ATTENTION_FORMAT = 16; // bump when the cached shape changes so old entries are ignored
   const attentionKey = (user) => `v${ATTENTION_FORMAT}|${user.id}|${cfg.attention.question}`;
   const attentionTtl = () => (cfg.attention?.cacheMinutes || 15) * 60 * 1000;
 
@@ -162,15 +162,16 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const id = c.item.metadata.metric_id;
       const name = c.item.metadata.name;
       const list = insightsFor.get(id) || [];
-      if (!list.length && content.indexOf(name) < 0) continue;
       const upIsGood = c.item.metric.representation_options?.sentiment_type !== 'SENTIMENT_TYPE_DOWN_IS_GOOD';
       const ds = cfg.agent.datasources.find((d) => d.label === c.source);
       const view = ds?.view && store.canAccessView(tenant, ds.view) ? ds.view : null;
       const base = { name, metricId: id, source: c.source, upIsGood, dashboard: view ? { title: cfg.views[view].title, to: ROUTES[view] } : null };
 
+      // The metric's own period-over-period facts: from the brief when it included them, otherwise straight from
+      // the metric (Pulse BAN) — so every followed metric gets a row whichever insights the brief chose to return.
       const popc = list.find((i) => i.type === 'popc' && i.facts.target_period_value && !i.facts.target_period_value.is_nan);
-      if (!popc) continue; // no current-period value to act on
-      const f = popc.facts;
+      const f = popc ? popc.facts : await banFacts(user, c).catch(() => null);
+      if (!f?.target_period_value || f.target_period_value.is_nan) continue; // no current-period value to act on
       const dir = f.difference?.direction; // up | down | flat
       const rel = String(f.difference?.relative?.formatted || '').replace(/^[-+]/, '');
       const abs = f.difference?.absolute?.formatted || '';
@@ -273,6 +274,12 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       } else if (bOk && sp) {
         // Within budget: say so on the spend row instead of a separate on-track entry.
         sp.signals.push({ kind: 'budget', label: 'Budget', text: `Within budget (${bOk.note.replace(/^(up|down) [^ ]+ to /, '').replace(/^steady at /, '')} of budget).` });
+        onTrack.splice(onTrack.indexOf(bOk), 1);
+      } else if (bOk && spOk) {
+        // Both on track: one entry that reads like the dashboard — "$8.4K, 84.30% of budget".
+        const pct = bOk.note.replace(/^(up|down) [^ ]+ to /, '').replace(/^steady at /, '');
+        const dollars = spOk.note.replace(/^(up|down) [^ ]+ to /, '').replace(/^steady at /, '');
+        spOk.note = `${dollars}, ${pct} of budget`;
         onTrack.splice(onTrack.indexOf(bOk), 1);
       }
     }
