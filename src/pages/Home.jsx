@@ -279,7 +279,9 @@ export default function Home() {
         </div>
       </section>
 
-      <AttentionPanel />
+      <div className="brief-section">
+        <AttentionPanel />
+      </div>
       {share && <SlackDialog selection={share.selection} what={share.what} title={share.title} onClose={() => setShare(null)} />}
     </div>
   );

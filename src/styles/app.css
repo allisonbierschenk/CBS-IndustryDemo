@@ -763,6 +763,7 @@ textarea.input { resize: vertical; min-height: 110px; }
 .scorecard tr.is-clickable:hover td, .scorecard tr.is-clickable:focus-visible td { background: var(--sage-2); }
 
 .attention { max-width: 980px; margin: 0 auto 48px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 22px 26px; }
+.brief-section > .attention { max-width: none; margin: 0 0 48px; }
 .attention-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 12px; }
 .attention-head h2 { font-size: 22px; margin-top: 4px; }
 .attention-body { font-size: 14.5px; line-height: 1.6; color: var(--ink-2); }
