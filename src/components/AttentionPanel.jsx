@@ -144,7 +144,7 @@ export default function AttentionPanel() {
   );
 }
 
-const STATUS_LABEL = { 'off-track': 'Off track', watch: 'Watch' };
+const STATUS_LABEL = { 'over-budget': 'Over budget', 'off-track': 'Off track', watch: 'Watch' };
 
 function ActionRow({ title, status, signals, issue, expectation, drivers = [], driverGroups, ask, source, dashboard, onContact }) {
   // Older cached rows only carry `issue`; newer ones list every Pulse signal for the metric.

@@ -11,8 +11,8 @@ def col(n, datatype, role, typ, fmt):
 PCT='p0.00%'; PCT1='p0.0%'; USD='c"$"#,##0;-"$"#,##0'; N0='n#,##0'
 b = ''
 b += calc('Calculation_APXMS_RLS_CLIENT', 'Client Name RLS', 'ISMEMBEROF("admin")\nOR USERATTRIBUTEINCLUDES("client name", [Client Name])', 'boolean', 'dimension', 'nominal')
-b += calc('Calculation_APXMS_DAYS', 'Days Shift', 'DATEDIFF("day", #2026-12-02#, TODAY())', 'integer', 'measure', 'quantitative')
-b += calc('Calculation_APXMS_ADJ_DATE', 'Adjusted Date', 'DATETIME(DATEADD("day", [Calculation_APXMS_DAYS], [Date]))', 'datetime', 'dimension', 'ordinal')
+b += calc('Calculation_APXMS_DAYS', 'Months Shift', 'DATEDIFF("month", #2026-12-01#, TODAY())', 'integer', 'measure', 'quantitative')
+b += calc('Calculation_APXMS_ADJ_DATE', 'Adjusted Date', 'DATETIME(DATEADD("month", [Calculation_APXMS_DAYS], [Date]))', 'datetime', 'dimension', 'ordinal')
 filters = ['Calculation_APXMS_RLS_CLIENT']
 if kind == 'infra':
     b += calc('Calculation_APXMS_RLS_SCOPE', 'Scope RLS (service tower / service narrowing)', 'ISMEMBEROF("admin")\nOR USERATTRIBUTEINCLUDES("service tower", [Service Tower])\nAND USERATTRIBUTEINCLUDES("service", [Service])', 'boolean', 'dimension', 'nominal')
