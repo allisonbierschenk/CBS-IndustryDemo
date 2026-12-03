@@ -1,4 +1,4 @@
-// Apex-styled filter bar that drives the embedded dashboard's own categorical filters.
+// Merkle-styled filter bar that drives the embedded dashboard's own categorical filters.
 //  • Options come from Tableau: each filter's *relevant* domain (respects row-level security and the
 //    other filters, so Engagement Type narrows to the selected Service Line).
 //  • Selecting applies the filter with dashboard.applyFilterAsync — one call for every worksheet that has it.
@@ -20,12 +20,16 @@ const worksheetsOf = (viz) => {
 
 /** All categorical filters on the dashboard, by field (first one wins). One Tableau call on a dashboard. */
 async function filtersByField(viz) {
-  let list;
+  let list = null;
   if (isDashboard(viz) && viz.workbook.activeSheet.getFiltersAsync) {
-    list = await viz.workbook.activeSheet.getFiltersAsync();
-  } else {
-    list = (await Promise.all(worksheetsOf(viz).map((ws) => ws.getFiltersAsync().catch(() => [])))).flat();
+    // Tableau rejects this call ("Enum Mapping not found for: other") when any sheet has a relative-date
+    // filter; the sheets without one still list the categorical filters, so fall back to them.
+    list = await viz.workbook.activeSheet.getFiltersAsync().catch((e) => {
+      console.info('[filters] dashboard.getFiltersAsync failed, reading worksheets:', e?.message || e);
+      return null;
+    });
   }
+  if (!list) list = (await Promise.all(worksheetsOf(viz).map((ws) => ws.getFiltersAsync().catch(() => [])))).flat();
   const byField = new Map();
   for (const f of list) if (f.filterType === 'categorical' && !byField.has(f.fieldName)) byField.set(f.fieldName, f);
   return byField;
