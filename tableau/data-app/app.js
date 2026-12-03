@@ -330,19 +330,19 @@
     return s;
   }
   function divergingBars(items) {
-    var w = colW(2), rh = 26, pl = 170, pr = 150, h = items.length * rh + 6;
-    var max = Math.max.apply(null, items.map(function (d) { return Math.abs(d.change); }).concat([1]));
-    var mid = pl + 10, span = w - pr - mid;
-    var minV = Math.min.apply(null, items.map(function (d) { return d.change; }).concat([0]));
-    if (minV < 0) { mid = pl + (w - pl - pr) * (-minV / (max - minV)); span = w - pr - mid; }
+    var w = colW(2), rh = 26, pl = Math.min(190, Math.floor(w * 0.36)), pr = 130, h = items.length * rh + 6;
+    var maxPos = Math.max.apply(null, items.map(function (d) { return d.change; }).concat([0]));
+    var maxNeg = Math.max.apply(null, items.map(function (d) { return -d.change; }).concat([0]));
+    var scale = (w - pl - pr - 10) / ((maxPos + maxNeg) || 1);
+    var mid = pl + 10 + maxNeg * scale;
     var s = svg('svg', { viewBox: '0 0 ' + w + ' ' + h, width: w, height: h, role: 'img' });
     s.appendChild(svg('line', { x1: mid, x2: mid, y1: 0, y2: h, stroke: T.line }));
     items.forEach(function (d, i) {
-      var y = 3 + i * rh, len = span * Math.abs(d.change) / max;
-      var x = d.change >= 0 ? mid : mid - len;
-      s.appendChild(svg('text', { x: pl - 8, y: y + 16, 'text-anchor': 'end', 'font-size': 11.5, 'font-weight': i === 0 ? 800 : 400, fill: T.ink }, d.name));
-      s.appendChild(svg('rect', { x: x, y: y + 4, width: Math.max(1, len), height: rh - 10, rx: 3, fill: i === 0 && d.change > 0 ? T.bad : d.change >= 0 ? T.ink : T.muted }));
-      s.appendChild(svg('text', { x: (d.change >= 0 ? mid + len : mid) + 6, y: y + 16, 'font-size': 11, 'font-weight': i === 0 ? 800 : 400, fill: i === 0 && d.change > 0 ? T.bad : T.muted }, signed(d.change, money) + ' · ' + money(d.cost)));
+      var y = 3 + i * rh, len = Math.abs(d.change) * scale, up = d.change >= 0, key = i === 0 && d.change > 0;
+      var name = d.name.length > 24 ? d.name.slice(0, 23) + '…' : d.name;
+      s.appendChild(svg('text', { x: pl - 4, y: y + 16, 'text-anchor': 'end', 'font-size': 11.5, 'font-weight': key ? 800 : 400, fill: T.ink }, name));
+      s.appendChild(svg('rect', { x: up ? mid : mid - len, y: y + 4, width: Math.max(1, len), height: rh - 10, rx: 3, fill: key ? T.bad : up ? T.ink : T.muted }));
+      s.appendChild(svg('text', { x: (up ? mid + len : mid) + 6, y: y + 16, 'font-size': 11, 'font-weight': key ? 800 : 400, fill: key ? T.bad : T.muted }, signed(d.change, money) + ' · ' + money(d.cost)));
     });
     return s;
   }
