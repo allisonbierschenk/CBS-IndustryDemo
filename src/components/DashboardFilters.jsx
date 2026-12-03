@@ -18,41 +18,57 @@ const worksheetsOf = (viz) => {
   return sheet.sheetType === 'worksheet' ? [sheet] : sheet.worksheets;
 };
 
-/** All categorical filters on the dashboard, by field (first one wins). One Tableau call on a dashboard. */
+/** Every categorical filter on the dashboard's worksheets, by field: field -> [filter, …] (one per worksheet).
+ *  Read per worksheet: dashboard.getFiltersAsync() fails outright ("Enum Mapping not found for: other") when any
+ *  sheet also has a relative-date filter, and a worksheet with one fails the same way, so skip those. */
 async function filtersByField(viz) {
-  let list = null;
-  if (isDashboard(viz) && viz.workbook.activeSheet.getFiltersAsync) {
-    // Tableau rejects this call ("Enum Mapping not found for: other") when any sheet has a relative-date
-    // filter; the sheets without one still list the categorical filters, so fall back to them.
-    list = await viz.workbook.activeSheet.getFiltersAsync().catch((e) => {
-      console.info('[filters] dashboard.getFiltersAsync failed, reading worksheets:', e?.message || e);
-      return null;
-    });
-  }
-  if (!list) list = (await Promise.all(worksheetsOf(viz).map((ws) => ws.getFiltersAsync().catch(() => [])))).flat();
+  const list = (await Promise.all(worksheetsOf(viz).map((ws) => ws.getFiltersAsync().catch(() => [])))).flat();
   const byField = new Map();
-  for (const f of list) if (f.filterType === 'categorical' && !byField.has(f.fieldName)) byField.set(f.fieldName, f);
+  for (const f of list) if (f.filterType === 'categorical') byField.set(f.fieldName, [...(byField.get(f.fieldName) || []), f]);
   return byField;
 }
 
-const currentValue = (fl) => (!fl || fl.isAllSelected || !fl.appliedValues?.length ? ALL : String(fl.appliedValues[0].value ?? fl.appliedValues[0].formattedValue));
+const valueOf = (fl) => (!fl || fl.isAllSelected || !fl.appliedValues?.length ? ALL : String(fl.appliedValues[0].value ?? fl.appliedValues[0].formattedValue));
+const currentValue = (fls) => valueOf(fls?.[0]);
 
-/** Set (or clear, value = ALL) one field across the whole dashboard. */
+/** The values a field can take given the other filters: the union of each worksheet's relevant domain. */
+async function domainOf(fls) {
+  const domains = await Promise.all(fls.map((fl) => fl.getDomainAsync('relevant').catch((e) => (console.warn(`[filters]  domain failed:`, e?.message || e), null))));
+  const values = new Set();
+  for (const d of domains) for (const v of d?.values || []) values.add(String(v.value ?? v.formattedValue));
+  // Tableau returns an EMPTY relevant domain once the (preloaded) viz has been hidden on another page, and it
+  // stays empty after the page is shown again; the database domain is still right. Fall back to it so the
+  // dropdown never ends up with nothing to choose.
+  if (!values.size) {
+    const all = await Promise.all(fls.map((fl) => fl.getDomainAsync('database').catch(() => null)));
+    for (const d of all) for (const v of d?.values || []) values.add(String(v.value ?? v.formattedValue));
+    if (values.size) console.info(`[filters] ${fls[0].fieldName}: relevant values empty, using every value`);
+  }
+  return [...values].sort((a, b) => a.localeCompare(b));
+}
+
+// Tableau sometimes never settles a filter call (seen on worksheets of a preloaded viz after it was hidden
+// and shown again — the filter IS applied, the promise just never resolves). Never let that freeze the bar.
+const withTimeout = (p, ms, label) =>
+  Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error(`${label}: no answer from Tableau after ${ms} ms`)), ms))]);
+
+/** Set (or clear, value = ALL) one field across the dashboard: the one dashboard-level call first (fast);
+ *  if Tableau rejects it, every worksheet, each with a timeout. */
 async function applyToDashboard(viz, field, value) {
   const dash = viz.workbook.activeSheet;
   if (isDashboard(viz) && dash.applyFilterAsync) {
     try {
-      // 'all' selects every value = cleared; 'replace' sets exactly this value.
-      return await (value === ALL ? dash.applyFilterAsync(field, [], 'all') : dash.applyFilterAsync(field, [value], 'replace'));
+      return await withTimeout(value === ALL ? dash.applyFilterAsync(field, [], 'all') : dash.applyFilterAsync(field, [value], 'replace'), 8000, 'dashboard filter');
     } catch (e) {
       console.warn(`[filters] dashboard.applyFilterAsync(${field}) failed, applying per worksheet:`, e?.message || e);
     }
   }
-  const byField = await filtersByField(viz);
-  if (!byField.has(field)) return;
-  await Promise.allSettled(
-    worksheetsOf(viz).map((ws) => (value === ALL ? ws.clearFilterAsync(field) : ws.applyFilterAsync(field, [value], 'replace')))
+  const results = await Promise.allSettled(
+    worksheetsOf(viz).map((ws) => withTimeout(value === ALL ? ws.clearFilterAsync(field) : ws.applyFilterAsync(field, [value], 'replace'), 6000, ws.name))
   );
+  const failed = results.filter((r) => r.status === 'rejected');
+  if (failed.length) console.info(`[filters] ${field}: ${failed.length} worksheet(s) didn't answer:`, failed.map((r) => r.reason?.message || r.reason));
+  if (failed.length === results.length) throw new Error(failed[0]?.reason?.message || `Couldn't filter ${field}`);
 }
 
 export default function DashboardFilters({ viz, filters, onChange, request }) {
@@ -70,10 +86,9 @@ export default function DashboardFilters({ viz, filters, onChange, request }) {
         filters
           .filter((f) => f.field !== except)
           .map(async (f) => {
-            const fl = byField.get(f.field);
-            if (!fl) return [f.field, null]; // field isn't a filter on this dashboard
-            const domain = await fl.getDomainAsync('relevant').catch(() => null);
-            return [f.field, domain ? domain.values.map((v) => String(v.value ?? v.formattedValue)).sort((a, b) => a.localeCompare(b)) : []];
+            const fls = byField.get(f.field);
+            if (!fls?.length) return [f.field, null]; // field isn't a filter on this dashboard
+            return [f.field, await domainOf(fls)];
           })
       );
       for (const [field, values] of updates) console.info(`[filters] ${field} options from Tableau:`, values ?? 'not a filter on any worksheet');
@@ -96,7 +111,7 @@ export default function DashboardFilters({ viz, filters, onChange, request }) {
       const byField = await filtersByField(viz).catch(() => new Map());
       const current = filters.map((f) => [f.field, currentValue(byField.get(f.field))]);
       if (alive) setState((s) => ({ ...s, ...Object.fromEntries(current.map(([k, v]) => [k, { ...s[k], value: v }])) }));
-      await refreshOptions(null);
+      await withTimeout(refreshOptions(null), 10000, 'filter options').catch((e) => console.warn('[filters]', e.message));
       if (alive) setBusy(false);
     })();
     return () => {
@@ -127,8 +142,10 @@ export default function DashboardFilters({ viz, filters, onChange, request }) {
       const t0 = performance.now();
       await applyToDashboard(viz, field, value);
       console.info(`[filters] ${field} = ${value || '(All)'} applied in ${Math.round(performance.now() - t0)} ms`);
-      await refreshOptions(field);
+      await withTimeout(refreshOptions(field), 8000, 'filter options').catch((e) => console.warn('[filters]', e.message));
       onChangeRef.current?.(field, value);
+    } catch (e) {
+      console.warn(`[filters] ${field} = ${value || '(All)'} failed:`, e?.message || e);
     } finally {
       applying.current = false;
       setBusy(false);
