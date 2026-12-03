@@ -1,6 +1,6 @@
 // "Needs attention" — a Tableau Pulse Insight Brief over the metrics this user follows, asked one
 // fixed question. The text comes from Pulse; follow-up questions open in the Agent.
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, track } from '../lib/api.js';
 import { useContact } from '../context/ContactContext.jsx';
@@ -98,10 +98,12 @@ export default function AttentionPanel() {
                 <ActionRow
                   key={m.metricId}
                   title={m.name}
-                  status="Off track"
+                  status={m.status}
+                  signals={m.signals}
                   issue={m.issue}
                   expectation={m.expectation}
                   drivers={m.drivers}
+                  driverGroups={m.driverGroups}
                   ask={m.ask}
                   source={m.source}
                   dashboard={m.dashboard}
@@ -142,23 +144,39 @@ export default function AttentionPanel() {
   );
 }
 
-function ActionRow({ title, status, issue, expectation, drivers = [], ask, source, dashboard, onContact }) {
+const STATUS_LABEL = { 'off-track': 'Off track', watch: 'Watch' };
+
+function ActionRow({ title, status, signals, issue, expectation, drivers = [], driverGroups, ask, source, dashboard, onContact }) {
+  // Older cached rows only carry `issue`; newer ones list every Pulse signal for the metric.
+  const list = signals?.length ? signals : [{ kind: 'change', label: 'Issue', text: issue }];
+  const groups = driverGroups?.length ? driverGroups : drivers.map((d) => ({ dimension: d.split(':')[0], items: [d.split(':').slice(1).join(':').trim()] }));
   return (
-    <div className="att-row is-negative">
+    <div className={`att-row ${status === 'watch' ? 'is-watch' : 'is-negative'}`}>
       <div className="att-what">
         <div className="att-title">
           <b>{title}</b>
-          <span className="att-status">{status}</span>
+          <span className={`att-status${status === 'watch' ? ' is-watch' : ''}`}>{STATUS_LABEL[status] || 'Off track'}</span>
+          {list.length > 1 && <span className="att-count">{list.length} signals</span>}
         </div>
         <dl className="att-facts">
-          <dt>Issue</dt>
-          <dd>{issue}</dd>
+          {list.map((x) => (
+            <Fragment key={x.kind}>
+              <dt className={`sig-${x.kind}`}>{x.label}</dt>
+              <dd>{x.text}</dd>
+            </Fragment>
+          ))}
           <dt>Expected</dt>
           <dd>{expectation}</dd>
-          {drivers.length > 0 && (
+          {groups.length > 0 && (
             <>
               <dt>Driven by</dt>
-              <dd>{drivers.join(' · ')}</dd>
+              <dd className="att-drivers">
+                {groups.map((g) => (
+                  <span key={g.dimension} className="att-driver">
+                    <i>{g.dimension}</i> {g.items.join(' · ')}
+                  </span>
+                ))}
+              </dd>
             </>
           )}
         </dl>

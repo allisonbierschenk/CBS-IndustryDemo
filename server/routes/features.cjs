@@ -69,7 +69,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     /* no cache yet */
   }
   const saveAttention = () => require('fs').writeFile(ATTENTION_FILE, JSON.stringify(Object.fromEntries(attentionCache)), () => {});
-  const ATTENTION_FORMAT = 10; // bump when the cached shape changes so old entries are ignored
+  const ATTENTION_FORMAT = 12; // bump when the cached shape changes so old entries are ignored
   const attentionKey = (user) => `v${ATTENTION_FORMAT}|${user.id}|${cfg.attention.question}`;
   const attentionTtl = () => (cfg.attention?.cacheMinutes || 15) * 60 * 1000;
 
@@ -118,10 +118,15 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     const plain = (m) => String(m || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
     const byLength = [...ctx].sort((a, b) => b.item.metadata.name.length - a.item.metadata.name.length);
     const insightsFor = new Map();
+    // Insights arrive grouped by metric; ones that don't name it (e.g. "The trend started to steepen…")
+    // belong to the metric named just before them.
+    let lastId = null;
     for (const si of sourceInsights) {
       const text = plain(si.markup);
-      const c = byLength.find((x) => text.includes(x.item.metadata.name));
+      const named = byLength.find((x) => text.includes(x.item.metadata.name));
+      const c = named || (lastId && ctx.find((x) => x.item.metadata.metric_id === lastId));
       if (!c) continue;
+      lastId = c.item.metadata.metric_id;
       insightsFor.set(c.item.metadata.metric_id, [...(insightsFor.get(c.item.metadata.metric_id) || []), { type: si.type, text, facts: si.facts || {} }]);
     }
     const ROUTES = { valueIntelligence: '/dashboards', aiUsage: '/ai-usage', transportation: '/transportation' };
@@ -153,27 +158,61 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
         onTrack.push({ name, note: dir === 'flat' ? `steady at ${now}` : `${dir} ${rel} to ${now}` });
         continue;
       }
-      // Drivers that moved the metric the wrong way (one-member breakdowns only restate the total).
+      // Every signal Pulse returned for this metric, not just month over month:
+      //   unusual  – outside the seasonal expected range (unusualchange)
+      //   change   – period over period (popc)
+      //   trend    – the current trend and when it began / steepened (currenttrend, newtrend)
+      //   goal     – the metric's goal, when one is set
+      const signals = [];
+      const unusual = list.find((i) => i.type === 'unusualchange');
+      const band = unusual && unusual.text.match(/(above|below|within) the expected range of (.+?) to (.+?) considering/);
+      const range = band && band[1] !== 'within' ? band : null;
+      if (range) signals.push({ kind: 'unusual', label: 'Unusual', text: `${now} is ${range[1]} the expected range of ${range[2]}–${range[3]} for ${period}, after seasonal patterns.` });
+      signals.push({ kind: 'change', label: 'Change', text: `${dir === 'up' ? 'Up' : dir === 'down' ? 'Down' : 'Flat'} ${rel} (${abs}) vs ${vs}: ${now}${was ? ` vs ${was}` : ''}.` });
+      const cur = list.find((i) => i.type === 'currenttrend');
+      const steep = list.find((i) => i.type === 'newtrend')?.facts;
+      const trendFacts = steep?.current_trend || cur?.facts;
+      if (trendFacts && trendFacts.sentiment === 'unfavorable') {
+        const began = (cur?.facts || steep?.previous_trend)?.start_time_period?.label;
+        const since = steep?.current_trend?.start_time_period?.label;
+        const td = trendFacts.trend_direction;
+        signals.push({ kind: 'trend', label: 'Trend', text: `Trending ${td}${began ? ` since ${began}` : ''}${since && since !== began ? `, and steeper since ${since}` : ''}.` });
+      }
+      if (goalMiss) signals.push({ kind: 'goal', label: 'Goal', text: `${upIsGood ? 'Below' : 'Above'} ${c.goal.name || 'the goal'} of ${formatGoal(c.item.metric, c.goal.value)}.` });
+
+      // Drivers in every breakdown Pulse returned (one-member breakdowns only restate the total).
       const drv = list
         .filter((i) => /drivers/.test(i.type) && i.facts.total_members > 1 && (i.facts.drivers || []).length)
-        .map((i) => `${i.facts.dimension?.label}: ${i.facts.drivers.slice(0, 3).map((d) => `${d.entity} ${d.change_value?.formatted}`).join(', ')}`);
+        .map((i) => ({ dimension: i.facts.dimension?.label, items: i.facts.drivers.slice(0, 3).map((d) => `${d.entity} ${d.change_value?.formatted}`) }));
+
+      // Severity: outside the expected range or missing a goal = off track; otherwise it's moving the wrong way = watch.
+      const severity = range || goalMiss ? 'off-track' : 'watch';
+      const expectation = c.goal?.value != null
+        ? `${c.goal.name || 'Goal'}: ${upIsGood ? 'at least' : 'at most'} ${formatGoal(c.item.metric, c.goal.value)} (your goal).`
+        : band
+          ? range
+            ? `Within ${band[2]}–${band[3]} (seasonal expected range); ${upIsGood ? 'higher' : 'lower'} is better.`
+            : `Still inside its seasonal expected range (${band[2]}–${band[3]}), but moving the wrong way; ${upIsGood ? 'higher' : 'lower'} is better.`
+          : upIsGood ? `Higher is better: should be at or above ${was || 'the prior period'}.` : `Lower is better: should be at or below ${was || 'the prior period'}.`;
       rows.push({
         ...base,
-        status: 'off-track',
-        issue: `${dir === 'up' ? 'Up' : 'Down'} ${rel} (${abs}) vs ${vs}: ${now} in ${period}${was ? ` vs ${was}` : ''}.`,
-        expectation: c.goal?.value != null
-          ? `${c.goal.name || 'Goal'}: ${upIsGood ? 'at least' : 'at most'} ${formatGoal(c.item.metric, c.goal.value)} (your goal).`
-          : upIsGood ? `Higher is better: should be at or above ${was || 'the prior period'}.` : `Lower is better: should be at or below ${was || 'the prior period'}.`,
-        drivers: drv.slice(0, 2),
+        status: severity,
+        signals,
+        issue: signals.map((x) => x.text).join(' '),
+        expectation,
+        drivers: drv.slice(0, 4).map((d) => `${d.dimension}: ${d.items.join(', ')}`),
+        driverGroups: drv.slice(0, 4),
         // No year in the question: Pulse reads "vs 2025" as "report on 2025" and answers about the wrong period
         // (verified: it returned 2025 vs 2024 and "not enough information"). "this year" keeps the metric's own
         // period — the current year to date, compared with last year — which is what this row shows.
-        ask: `Why is ${name} ${dir === 'up' ? 'up' : 'down'} this year, and what is driving it?`,
-        _mag: Math.abs(f.difference?.relative?.raw || 0)
+        ask: range
+          ? `Why is ${name} ${range[1]} its expected range, and what is driving it?`
+          : `Why is ${name} ${dir === 'up' ? 'up' : 'down'} this year, and what is driving it?`,
+        _rank: (severity === 'off-track' ? 10 : 0) + signals.length + Math.abs(f.difference?.relative?.raw || 0)
       });
     }
-    rows.sort((a, b) => b._mag - a._mag);
-    return { metrics: rows.map(({ _mag, ...m }) => m), onTrack };
+    rows.sort((a, b) => b._rank - a._rank);
+    return { metrics: rows.map(({ _rank, ...m }) => m), onTrack };
   }
 
   // Keep every demo user's brief ready before anyone signs in: at startup and then on a timer, refresh
