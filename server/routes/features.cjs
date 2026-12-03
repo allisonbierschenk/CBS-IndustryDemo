@@ -69,7 +69,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     /* no cache yet */
   }
   const saveAttention = () => require('fs').writeFile(ATTENTION_FILE, JSON.stringify(Object.fromEntries(attentionCache)), () => {});
-  const ATTENTION_FORMAT = 13; // bump when the cached shape changes so old entries are ignored
+  const ATTENTION_FORMAT = 16; // bump when the cached shape changes so old entries are ignored
   const attentionKey = (user) => `v${ATTENTION_FORMAT}|${user.id}|${cfg.attention.question}`;
   const attentionTtl = () => (cfg.attention?.cacheMinutes || 15) * 60 * 1000;
 
@@ -84,7 +84,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
         { role: 'ROLE_USER', content: cfg.attention.question, action_type: 'ACTION_TYPE_ANSWER', metric_group_context: ctx.map((c) => c.item), metric_group_context_resolved: false }
       ]);
       const content = r.markup || '';
-      const { metrics, onTrack } = attentionRows(ctx, r.source_insights || [], content, tenant);
+      const { metrics, onTrack } = await attentionRows(ctx, r.source_insights || [], content, tenant, user);
       const value = {
         question: cfg.attention.question,
         content,
@@ -114,6 +114,15 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
    * Insights name their metric in their text (the answer's citation ids don't match insight ids),
    * so they're matched by name, longest first so names can't collide.
    */
+  /** A metric's period-over-period facts straight from Pulse (BAN insight), as the signed-in user. */
+  async function banFacts(user, c) {
+    const T = 'application/vnd.tableau.pulse.insightsservice.v1.GenerateInsightBundleBANRequest+json';
+    const r = await pulse.request(user, 'POST', '/pulse/insights/ban', {
+      bundle_request: { version: 1, options: { output_format: 'OUTPUT_FORMAT_TEXT', time_zone: 'America/New_York', language: 'LANGUAGE_EN_US', locale: 'LOCALE_EN_US' }, input: { metadata: c.item.metadata, metric: c.item.metric } }
+    }, { types: { contentType: T, accept: T.replace('Request', 'Response') } });
+    return (r.bundle_response?.result?.insight_groups || []).flatMap((g) => g.insights || []).find((i) => i.result?.facts?.target_period_value)?.result?.facts || null;
+  }
+
   /** The Pulse Agent question for an attention row, worded for the period the row compares. */
   function askFor(name, dir, comparison) {
     const way = dir === 'up' ? 'up' : 'down';
@@ -131,14 +140,19 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     }
   }
 
-  function attentionRows(ctx, sourceInsights, content, tenant) {
+  async function attentionRows(ctx, sourceInsights, content, tenant, user) {
     const plain = (m) => String(m || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
     const byLength = [...ctx].sort((a, b) => b.item.metadata.name.length - a.item.metadata.name.length);
     const insightsFor = new Map();
+    // Insights arrive grouped by metric; ones that don't name it (e.g. "The trend started to steepen…")
+    // belong to the metric named just before them.
+    let lastId = null;
     for (const si of sourceInsights) {
       const text = plain(si.markup);
-      const c = byLength.find((x) => text.includes(x.item.metadata.name));
+      const named = byLength.find((x) => text.includes(x.item.metadata.name));
+      const c = named || (lastId && ctx.find((x) => x.item.metadata.metric_id === lastId));
       if (!c) continue;
+      lastId = c.item.metadata.metric_id;
       insightsFor.set(c.item.metadata.metric_id, [...(insightsFor.get(c.item.metadata.metric_id) || []), { type: si.type, text, facts: si.facts || {} }]);
     }
     const ROUTES = { valueIntelligence: '/dashboards', aiUsage: '/ai-usage', transportation: '/transportation' };
@@ -148,15 +162,16 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const id = c.item.metadata.metric_id;
       const name = c.item.metadata.name;
       const list = insightsFor.get(id) || [];
-      if (!list.length && content.indexOf(name) < 0) continue;
       const upIsGood = c.item.metric.representation_options?.sentiment_type !== 'SENTIMENT_TYPE_DOWN_IS_GOOD';
       const ds = cfg.agent.datasources.find((d) => d.label === c.source);
       const view = ds?.view && store.canAccessView(tenant, ds.view) ? ds.view : null;
       const base = { name, metricId: id, source: c.source, upIsGood, dashboard: view ? { title: cfg.views[view].title, to: ROUTES[view] } : null };
 
+      // The metric's own period-over-period facts: from the brief when it included them, otherwise straight from
+      // the metric (Pulse BAN) — so every followed metric gets a row whichever insights the brief chose to return.
       const popc = list.find((i) => i.type === 'popc' && i.facts.target_period_value && !i.facts.target_period_value.is_nan);
-      if (!popc) continue; // no current-period value to act on
-      const f = popc.facts;
+      const f = popc ? popc.facts : await banFacts(user, c).catch(() => null);
+      if (!f?.target_period_value || f.target_period_value.is_nan) continue; // no current-period value to act on
       const dir = f.difference?.direction; // up | down | flat
       const rel = String(f.difference?.relative?.formatted || '').replace(/^[-+]/, '');
       const abs = f.difference?.absolute?.formatted || '';
@@ -165,34 +180,111 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const vs = f.comparison_time_period?.label || 'the prior period';
       const period = f.target_time_period?.label || 'this period';
       const goalMiss = c.goal?.value != null && f.target_period_value.raw != null && (upIsGood ? f.target_period_value.raw < c.goal.value : f.target_period_value.raw > c.goal.value);
-      const unfavorable = goalMiss || f.sentiment === 'negative' || (dir !== 'flat' && (dir === 'up') !== upIsGood);
+      const isBudget = / vs Budget$/.test(name) && f.target_period_value.raw != null;
+      const overBudget = isBudget && f.target_period_value.raw > 1;
+      const unfavorable = overBudget || (!isBudget && (goalMiss || f.sentiment === 'negative' || (dir !== 'flat' && (dir === 'up') !== upIsGood)));
       if (!unfavorable) {
         onTrack.push({ name, note: dir === 'flat' ? `steady at ${now}` : `${dir} ${rel} to ${now}` });
         continue;
       }
-      // Drivers that moved the metric the wrong way (one-member breakdowns only restate the total).
+      // Every signal Pulse returned for this metric, not just month over month:
+      //   unusual  – outside the seasonal expected range (unusualchange)
+      //   change   – period over period (popc)
+      //   trend    – the current trend and when it began / steepened (currenttrend, newtrend)
+      //   goal     – the metric's goal, when one is set
+      const signals = [];
+      const unusual = list.find((i) => i.type === 'unusualchange');
+      const band = unusual && unusual.text.match(/(above|below|within) the expected range of (.+?) to (.+?) considering/);
+      const range = band && band[1] !== 'within' ? band : null;
+      if (range) signals.push({ kind: 'unusual', label: 'Unusual', text: `${now} is ${range[1]} the expected range of ${range[2]}–${range[3]} for ${period}, after seasonal patterns.` });
+      signals.push({ kind: 'change', label: 'Change', text: `${dir === 'up' ? 'Up' : dir === 'down' ? 'Down' : 'Flat'} ${rel} (${abs}) vs ${vs}: ${now}${was ? ` vs ${was}` : ''}.` });
+      const cur = list.find((i) => i.type === 'currenttrend');
+      const steep = list.find((i) => i.type === 'newtrend')?.facts;
+      const trendFacts = steep?.current_trend || cur?.facts;
+      if (trendFacts && trendFacts.sentiment === 'unfavorable') {
+        const began = (cur?.facts || steep?.previous_trend)?.start_time_period?.label;
+        const since = steep?.current_trend?.start_time_period?.label;
+        const td = trendFacts.trend_direction;
+        signals.push({ kind: 'trend', label: 'Trend', text: `Trending ${td}${began ? ` since ${began}` : ''}${since && since !== began ? `, and steeper since ${since}` : ''}.` });
+      }
+      if (goalMiss) signals.push({ kind: 'goal', label: 'Goal', text: `${upIsGood ? 'Below' : 'Above'} ${c.goal.name || 'the goal'} of ${formatGoal(c.item.metric, c.goal.value)}.` });
+
+      // Drivers in every breakdown Pulse returned (one-member breakdowns only restate the total).
       const drv = list
         .filter((i) => /drivers/.test(i.type) && i.facts.total_members > 1 && (i.facts.drivers || []).length)
-        .map((i) => `${i.facts.dimension?.label}: ${i.facts.drivers.slice(0, 3).map((d) => `${d.entity} ${d.change_value?.formatted}`).join(', ')}`);
+        .map((i) => ({ dimension: i.facts.dimension?.label, items: i.facts.drivers.slice(0, 3).map((d) => `${d.entity} ${d.change_value?.formatted}`) }));
+
+      // Severity: outside the expected range or missing a goal = off track; otherwise it's moving the wrong way = watch.
+      const severity = overBudget ? 'over-budget' : range || goalMiss ? 'off-track' : 'watch';
+      if (overBudget) signals.unshift({ kind: 'budget', label: 'Budget', text: `${now} of budget in ${period}${was ? ` (${was} in ${vs})` : ''}.` });
+      const expectation = overBudget ? 'At or under 100% of budget.' : c.goal?.value != null
+        ? `${c.goal.name || 'Goal'}: ${upIsGood ? 'at least' : 'at most'} ${formatGoal(c.item.metric, c.goal.value)} (your goal).`
+        : band
+          ? range
+            ? `Within ${band[2]}–${band[3]} (seasonal expected range); ${upIsGood ? 'higher' : 'lower'} is better.`
+            : `Still inside its seasonal expected range (${band[2]}–${band[3]}), but moving the wrong way; ${upIsGood ? 'higher' : 'lower'} is better.`
+          : upIsGood ? `Higher is better: should be at or above ${was || 'the prior period'}.` : `Lower is better: should be at or below ${was || 'the prior period'}.`;
       rows.push({
         ...base,
-        status: 'off-track',
-        issue: `${dir === 'up' ? 'Up' : 'Down'} ${rel} (${abs}) vs ${vs}: ${now} in ${period}${was ? ` vs ${was}` : ''}.`,
-        expectation: c.goal?.value != null
-          ? `${c.goal.name || 'Goal'}: ${upIsGood ? 'at least' : 'at most'} ${formatGoal(c.item.metric, c.goal.value)} (your goal).`
-          : upIsGood ? `Higher is better: should be at or above ${was || 'the prior period'}.` : `Lower is better: should be at or below ${was || 'the prior period'}.`,
-        drivers: drv.slice(0, 2),
+        status: severity,
+        signals,
+        issue: signals.map((x) => x.text).join(' '),
+        expectation,
+        drivers: drv.slice(0, 4).map((d) => `${d.dimension}: ${d.items.join(', ')}`),
+        driverGroups: drv.slice(0, 4),
         // No year in the question: Pulse reads "vs 2025" as "report on 2025" and answers about the wrong period
         // (verified: it returned 2025 vs 2024 and "not enough information"). "this year" keeps the metric's own
         // period — the current year to date, compared with last year — which is what this row shows.
-        // Ask about the same period this row compares. For a month-over-month row, "this year" makes Pulse answer
-        // year to date instead (verified: "Why is AI Hours Saved down this year?" → "it is not down… up 76.9% YTD").
-        ask: askFor(name, dir, f.comparison_time_period),
-        _mag: Math.abs(f.difference?.relative?.raw || 0)
+        ask: overBudget
+          ? `Why is ${name.replace(/ vs Budget$/, '')} over budget last month, and what is driving it?`
+          : range
+          ? `Why is ${name} ${range[1]} its expected range, and what is driving it?`
+          : askFor(name, dir, f.comparison_time_period),
+        _rank: (severity === 'over-budget' ? 20 : severity === 'off-track' ? 10 : 0) + signals.length + Math.abs(f.difference?.relative?.raw || 0)
       });
     }
-    rows.sort((a, b) => b._mag - a._mag);
-    return { metrics: rows.map(({ _mag, ...m }) => m), onTrack };
+    // One alert per story: the dollar metric rides on its budget row ("AI Token Spend" + "AI Spend vs Budget").
+    const PAIRS = { 'AI Spend vs Budget': 'AI Token Spend', 'Infrastructure Spend vs Budget': 'Infrastructure Spend' };
+    for (const [budgetName, spendName] of Object.entries(PAIRS)) {
+      const b = rows.find((r) => r.name === budgetName);
+      const sp = rows.find((r) => r.name === spendName);
+      const spOk = onTrack.find((o) => o.name === spendName);
+      const bOk = onTrack.find((o) => o.name === budgetName);
+      if (b && b.status === 'over-budget') {
+        b.name = spendName;
+        b.budgetMetric = budgetName;
+        // The dollars, from the spend metric itself (Pulse BAN), so the row reads like the dashboard: "$125.2K — 125.55% of budget".
+        const sc = ctx.find((x) => x.item.metadata.name === spendName);
+        const ban = sc ? await banFacts(user, sc).catch(() => null) : null;
+        if (ban?.target_period_value?.formatted) {
+          const d = ban.difference || {};
+          const rel = String(d.relative?.formatted || '').replace(/^[-+]/, '');
+          b.signals[0].text = `${ban.target_period_value.formatted} spent in ${ban.target_time_period?.label || 'last month'} — ${b.signals[0].text}`;
+          const ci = b.signals.findIndex((x) => x.kind === 'change');
+          const change = { kind: 'change', label: 'Change', text: `${d.direction === 'up' ? 'Up' : d.direction === 'down' ? 'Down' : 'Flat'} ${rel} (${d.absolute?.formatted || ''}) vs ${ban.comparison_time_period?.label || 'the prior month'}: ${ban.target_period_value.formatted} vs ${ban.comparison_period_value?.formatted || ''}.` };
+          if (ci >= 0) b.signals[ci] = change; else b.signals.push(change);
+        }
+        if (sp) {
+          b.signals = [...b.signals, ...sp.signals.filter((x) => !b.signals.some((y) => y.kind === x.kind))];
+          if (!b.driverGroups.length) { b.driverGroups = sp.driverGroups; b.drivers = sp.drivers; }
+          b.spendMetricId = sp.metricId;
+          rows.splice(rows.indexOf(sp), 1);
+        } else if (spOk) onTrack.splice(onTrack.indexOf(spOk), 1);
+        b.issue = b.signals.map((x) => x.text).join(' ');
+      } else if (bOk && sp) {
+        // Within budget: say so on the spend row instead of a separate on-track entry.
+        sp.signals.push({ kind: 'budget', label: 'Budget', text: `Within budget (${bOk.note.replace(/^(up|down) [^ ]+ to /, '').replace(/^steady at /, '')} of budget).` });
+        onTrack.splice(onTrack.indexOf(bOk), 1);
+      } else if (bOk && spOk) {
+        // Both on track: one entry that reads like the dashboard — "$8.4K, 84.30% of budget".
+        const pct = bOk.note.replace(/^(up|down) [^ ]+ to /, '').replace(/^steady at /, '');
+        const dollars = spOk.note.replace(/^(up|down) [^ ]+ to /, '').replace(/^steady at /, '');
+        spOk.note = `${dollars}, ${pct} of budget`;
+        onTrack.splice(onTrack.indexOf(bOk), 1);
+      }
+    }
+    rows.sort((a, b) => b._rank - a._rank);
+    return { metrics: rows.map(({ _rank, ...m }) => m), onTrack };
   }
 
   // Keep every demo user's brief ready before anyone signs in: at startup and then on a timer, refresh

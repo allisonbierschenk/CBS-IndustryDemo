@@ -27,8 +27,8 @@ COLS = {
 }
 CALCS = {
   'tok': {
-    'Calculation_APXAI_DAYS': ('Days Shift', 'integer', 'measure', 'quantitative', 'DATEDIFF("day", #2026-12-02#, TODAY())', None),
-    'Calculation_APXAI_ADJ_DATE': ('Adjusted Date', 'datetime', 'dimension', 'ordinal', 'DATETIME(DATEADD("day", [Calculation_APXAI_DAYS], [Date]))', None),
+    'Calculation_APXAI_DAYS': ('Months Shift', 'integer', 'measure', 'quantitative', 'DATEDIFF("month", #2026-12-01#, TODAY())', None),
+    'Calculation_APXAI_ADJ_DATE': ('Adjusted Date', 'datetime', 'dimension', 'ordinal', 'DATETIME(DATEADD("month", [Calculation_APXAI_DAYS], [Date]))', None),
     'Calculation_APXAI_COST_PER_M': ('Cost per 1M Tokens', 'real', 'measure', 'quantitative', 'SUM([Cost]) / (SUM([Total Tokens]) / 1000000)', 'c"$"#,##0.00'),
     'Calculation_APXAI_VS_BUDGET': ('AI Spend vs Budget', 'real', 'measure', 'quantitative', 'SUM([Cost]) / SUM([AI Budget])', 'p0.0%'),
     'Calculation_APXAI_COST_PER_HR': ('AI Cost per Hour Saved', 'real', 'measure', 'quantitative', 'SUM([Cost]) / SUM([Hours Saved])', 'c"$"#,##0.00'),

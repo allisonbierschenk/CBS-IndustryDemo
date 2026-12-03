@@ -16,8 +16,8 @@ PCT1 = 'p0.0%'; USD = 'c"$"#,##0;-"$"#,##0'; N0 = 'n#,##0'
 b = ''
 b += calc('Calculation_APXAI_RLS_CLIENT', 'Client Name RLS', 'ISMEMBEROF("admin")\nOR USERATTRIBUTEINCLUDES("client name", [Client Name])', 'boolean', 'dimension', 'nominal')
 b += calc('Calculation_APXAI_RLS_SCOPE', 'Scope RLS (service line / engagement type narrowing)', 'ISMEMBEROF("admin")\nOR USERATTRIBUTEINCLUDES("service line", [Service Line])\nAND USERATTRIBUTEINCLUDES("engagement type", [Engagement Type])', 'boolean', 'dimension', 'nominal')
-b += calc('Calculation_APXAI_DAYS', 'Days Shift', 'DATEDIFF("day", #2026-12-02#, TODAY())', 'integer', 'measure', 'quantitative')
-b += calc('Calculation_APXAI_ADJ_DATE', 'Adjusted Date', 'DATETIME(DATEADD("day", [Calculation_APXAI_DAYS], [Date]))', 'datetime', 'dimension', 'ordinal', desc='Snapshot date shifted so the latest snapshot is yesterday.')
+b += calc('Calculation_APXAI_DAYS', 'Months Shift', 'DATEDIFF("month", #2026-12-01#, TODAY())', 'integer', 'measure', 'quantitative')
+b += calc('Calculation_APXAI_ADJ_DATE', 'Adjusted Date', 'DATETIME(DATEADD("month", [Calculation_APXAI_DAYS], [Date]))', 'datetime', 'dimension', 'ordinal', desc='Snapshot date shifted so the latest snapshot is yesterday.')
 b += calc('Calculation_APXAI_COST_PER_M', 'Cost per 1M Tokens', 'SUM([Cost]) / (SUM([Total Tokens]) / 1000000)', 'real', 'measure', 'quantitative', 'c"$"#,##0.00', 'AI spend divided by tokens, in millions. Falls when routine traffic moves to smaller models.')
 b += calc('Calculation_APXAI_VS_BUDGET', 'AI Spend vs Budget', 'SUM([Cost]) / SUM([AI Budget])', 'real', 'measure', 'quantitative', PCT1, 'AI token spend as a share of the engagement AI budget. Over 100% = over budget.')
 b += calc('Calculation_APXAI_COST_PER_HR', 'AI Cost per Hour Saved', 'SUM([Cost]) / SUM([Hours Saved])', 'real', 'measure', 'quantitative', 'c"$"#,##0.00', 'AI spend per analyst hour the AI application saved. Rising = paying more for the same outcome.')
