@@ -1,4 +1,4 @@
-// Apex-styled "contains" search that drives a categorical filter in the embedded workbook
+// Merkle-styled "contains" search that drives a categorical filter in the embedded workbook
 // (replaces the dashboard's Invoice Number type-in filter card).
 //  • Shown only while the active sheet has a categorical filter on `field`.
 //  • Candidate values = that filter's *relevant* domain (respects RLS and the drill-down status),

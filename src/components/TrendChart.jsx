@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef } from 'react';
 import * as d3 from 'd3';
 
-const COLORS = { up: '#1f7a4d', down: '#c0392b', flat: '#111614' };
+const COLORS = { up: '#1f7a4d', down: '#c0392b', flat: '#0a1e50' };
 
 export default function TrendChart({ points, format = 'number', tone = 'flat' }) {
   const wrapRef = useRef(null);
@@ -68,7 +68,7 @@ export default function TrendChart({ points, format = 'number', tone = 'flat' })
       svg.append('g').selectAll('circle').data(data).join('circle')
         .attr('cx', (d) => x(d.date)).attr('cy', (d) => y(d.value)).attr('r', 3).attr('fill', color).attr('stroke', '#fff').attr('stroke-width', 1.5);
 
-      const guide = svg.append('line').attr('stroke', '#8c9893').attr('stroke-dasharray', '3 3').attr('y1', m.top).attr('y2', height - m.bottom).style('opacity', 0);
+      const guide = svg.append('line').attr('stroke', '#8a92a5').attr('stroke-dasharray', '3 3').attr('y1', m.top).attr('y2', height - m.bottom).style('opacity', 0);
       const dot = svg.append('circle').attr('r', 5.5).attr('fill', color).attr('stroke', '#fff').attr('stroke-width', 2).style('opacity', 0);
       const tip = d3.select(tipRef.current);
       const bisect = d3.bisector((d) => d.date).center;

@@ -1,6 +1,6 @@
-// Customize a template (Premium): open an existing Apex dashboard in Tableau web authoring.
+// Customize a template (Premium): open an existing Merkle dashboard in Tableau web authoring.
 // <tableau-authoring-viz> loads the template's /authoring/ URL; the token carries the user's attributes,
-// so row-level security applies while editing. Save As writes the customer's own copy — the Apex
+// so row-level security applies while editing. Save As writes the customer's own copy — the Merkle
 // template is never changed. Tableau's ✕ raises 'workbookreadytoclose', which returns the user.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -39,7 +39,7 @@ export default function CustomizeReport() {
       <div className="page-head builder-head">
         <div>
           <h1>Customize {title}</h1>
-          <p className="lead">Start from Apex&apos;s template: add a chart, change a measure, rearrange it. Use File → Save As to keep your own version; the template stays as it is.</p>
+          <p className="lead">Start from Merkle&apos;s template: add a chart, change a measure, rearrange it. Use File → Save As to keep your own version; the template stays as it is.</p>
         </div>
         <Link className="btn btn-ghost" to={back}>
           <Icon name="arrowLeft" />

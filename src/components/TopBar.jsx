@@ -7,11 +7,9 @@ import TierBadge from './TierBadge.jsx';
 
 export function Brand({ to = '/' }) {
   return (
-    <Link className="brand" to={to} aria-label="Apex Managed Services home">
-      <img src="/img/apex-mark.svg" alt="" />
-      <span>
-        Apex.<small>Managed Services</small>
-      </span>
+    <Link className="brand" to={to} aria-label="Merkle client portal home">
+      <img className="brand-logo" src="/img/merkle-logo.svg" alt="Merkle" />
+      <span className="brand-sub">Client Portal</span>
     </Link>
   );
 }
@@ -45,7 +43,7 @@ export default function TopBar() {
       <div className="topbar-right">
         <button className="btn btn-dark btn-sm" onClick={() => contact()}>
           <Icon name="mail" />
-          Contact Apex
+          Contact Merkle
         </button>
         <TierBadge tier={me.tenant.tier} />
         <AccountMenu />

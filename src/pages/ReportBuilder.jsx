@@ -67,7 +67,7 @@ export default function ReportBuilder() {
       </div>
       {sources?.error && <div className="error-msg">{sources.error}</div>}
       {sources && !sources.error && !sources.allowed && (
-        <EmbedPlaceholder title="Building reports is part of Premium">Ask your Apex team about upgrading your subscription.</EmbedPlaceholder>
+        <EmbedPlaceholder title="Building reports is part of Premium">Ask your Merkle team about upgrading your subscription.</EmbedPlaceholder>
       )}
       {sources?.allowed && (
         <div className="viz-card" ref={slotRef}>

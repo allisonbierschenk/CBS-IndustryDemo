@@ -1,4 +1,4 @@
-// "Customize" on a dashboard header: opens this Apex template in embedded web authoring (Premium).
+// "Customize" on a dashboard header: opens this Merkle template in embedded web authoring (Premium).
 // Standard clients see it locked with the upgrade prompt, like the other Premium features.
 import { Link } from 'react-router-dom';
 import { useSession } from '../context/SessionContext.jsx';

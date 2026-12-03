@@ -1,4 +1,4 @@
-// Act on a selection: Explain with Pulse, ask the Agent, share to Slack (demo), ask Apex to act (the client's
+// Act on a selection: Explain with Pulse, ask the Agent, share to Slack (demo), ask Merkle to act (the client's
 // account manager), or download the selected rows. On embedded dashboards it listens to the viz's
 // 'markselectionchanged' event; custom pages (e.g. Industry Benchmarks) pass their own `selection` instead.
 // The bar hides when nothing is selected.
@@ -86,7 +86,7 @@ export default function SelectionActions({ viz, title, ignoreWorksheets = [], ex
   const schedule = () => {
     track('selection-action', { action: 'schedule', worksheet: sel.worksheet });
     const lines = sel.rows.slice(0, 10).map((r) => `• ${Object.values(r).join(' · ')}`);
-    contact('Request a change', `Please take a look at ${what} (from “${sel.worksheet}”${title && title !== sel.worksheet ? ` on ${title}` : ''}) and recommend what Apex should change.\n\n${lines.join('\n')}`);
+    contact('Request a change', `Please take a look at ${what} (from “${sel.worksheet}”${title && title !== sel.worksheet ? ` on ${title}` : ''}) and recommend what Merkle should change.\n\n${lines.join('\n')}`);
   };
 
   const download = () => {
@@ -126,7 +126,7 @@ export default function SelectionActions({ viz, title, ignoreWorksheets = [], ex
               </button>
               <button className="btn btn-sel btn-sm" onClick={schedule}>
                 <Icon name="calendar" />
-                Ask Apex to act
+                Ask Merkle to act
               </button>
               <button className="btn btn-sel btn-sm" onClick={download}>
                 <Icon name="download" />

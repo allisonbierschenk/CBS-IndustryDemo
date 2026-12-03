@@ -83,7 +83,7 @@ export function provenance(key, me, extra = {}) {
         api: [
           ['Data', 'get-datasource-metadata · query-datasource (VizQL Data Service) · get-view-image · search-content · Pulse metric + follow lookups'],
           ['Agents', 'generate-pulse-insight-brief (Tableau Pulse’s AI agent) · generate-pulse-metric-value-insight-bundle'],
-          ['Workflows', 'propose_action → Ask Apex to act · Subscribe (REST) · Open dashboard filtered. Portal actions, run only when you click.'],
+          ['Workflows', 'propose_action → Ask Merkle to act · Subscribe (REST) · Open dashboard filtered. Portal actions, run only when you click.'],
           ['Auth', 'Passthrough: your own Tableau session (X-Tableau-Auth). Row-level security on every call.'],
           ['Limits', `Read-only Tableau tools · your data sources and dashboards only · ${extra.maxQuestions || 3} questions per chat · model: ${extra.model || 'OpenAI'}`]
         ]
@@ -100,9 +100,9 @@ export function provenance(key, me, extra = {}) {
       return {
         tag: 'Tableau REST API',
         freshness: 'Live list from Tableau Cloud; favorites are saved in Tableau, so they follow you into Tableau too.',
-        source: 'Tableau REST API: the Apex views your subscription includes.',
+        source: 'Tableau REST API: the Merkle views your subscription includes.',
         security: 'Tableau permissions decide what you can open; row-level security applies inside every report.',
-        why: 'The list is whatever Apex has published in Tableau for your subscription, and the stars are Tableau favorites — a new report appears here the moment it’s published, with no portal change, and it carries the same certified definitions and security as everything else.'
+        why: 'The list is whatever Merkle has published in Tableau for your subscription, and the stars are Tableau favorites — a new report appears here the moment it’s published, with no portal change, and it carries the same certified definitions and security as everything else.'
       };
     case 'feeds':
       return {
@@ -118,15 +118,15 @@ export function provenance(key, me, extra = {}) {
         freshness: 'Live: queried from Tableau each time the page opens.',
         source: `Benchmark Percentile, availability, service health and batch on-time rate (with their targets) from the published data source “${VI_SOURCE}”, queried with VizQL Data Service as you and drawn by the portal (d3). Set a goal creates your own Tableau Pulse metric through the Pulse REST API: a metric definition from the data source field (POST /pulse/definitions), your metric on it (POST /pulse/metrics:getOrCreate), the goal (PATCH /pulse/metrics/{id}) and the follow (POST /pulse/subscriptions); each “Your goals” card is live from POST /pulse/insights/ban.`,
         security: `${RLS(me, SCOPE_KEYS)} Premium is enforced on the server: clients outside the plan get no data at all, and the subscription tier also travels in the sign-in token.`,
-        why: 'This is how Apex turns its view across many managed environments into a paid Premium insight. The page isn’t a Tableau dashboard — it’s Apex’s own design, fed by the same governed data source through VizQL Data Service — so a custom, on-brand product still uses the single source of truth and the same row-level security, with no second analytics stack. One portal serves Standard and Premium clients alike, and adding a new paid insight is publishing a view, not a software project. And because Tableau Pulse has a full REST API, a client can turn any benchmark into their own tracked goal in one click — a real Pulse metric, built from the governed data source, with no analyst involved.'
+        why: 'This is how Merkle turns its view across many managed environments into a paid Premium insight. The page isn’t a Tableau dashboard — it’s Merkle’s own design, fed by the same governed data source through VizQL Data Service — so a custom, on-brand product still uses the single source of truth and the same row-level security, with no second analytics stack. One portal serves Standard and Premium clients alike, and adding a new paid insight is publishing a view, not a software project. And because Tableau Pulse has a full REST API, a client can turn any benchmark into their own tracked goal in one click — a real Pulse metric, built from the governed data source, with no analyst involved.'
       };
     case 'premium':
       return {
         tag: 'Data monetization',
-        freshness: 'Checked on every request, so what a client can open always matches their current plan in Apex’s system.',
+        freshness: 'Checked on every request, so what a client can open always matches their current plan in Merkle’s system.',
         source: 'Premium content — Industry Benchmarks, your own Pulse metrics with goals, and build-your-own reports — uses the same published data source as everything else; clients’ own goal metrics are created on it through the Pulse REST API. Nothing extra to build or copy.',
         security: `Entitlements are enforced on the server: content outside a customer’s subscription never gets a token or data. Your subscription tier (${[].concat(me.user.attributes?.['subscription tier'] || []).join(', ') || 'none'}) also travels in your sign-in token, so Tableau can act on it too.`,
-        why: 'Tableau turns Apex’s operational data and expertise into a product it can sell. Premium tiers are just more views and insights on the same governed source of truth — no second analytics stack — and Tableau keeps every client’s data separate, so one portal serves Standard and Premium customers alike. Adding a new paid insight is publishing a view, not a software project.'
+        why: 'Tableau turns Merkle’s operational data and expertise into a product it can sell. Premium tiers are just more views and insights on the same governed source of truth — no second analytics stack — and Tableau keeps every client’s data separate, so one portal serves Standard and Premium customers alike. Adding a new paid insight is publishing a view, not a software project.'
       };
     case 'goals':
       return {
@@ -134,7 +134,7 @@ export function provenance(key, me, extra = {}) {
         freshness: 'Live: each goal card is the current value from Tableau Pulse, computed when the page opens.',
         source: `A Tableau Pulse metric the client created themselves, on the published data source “${VI_SOURCE}”. Setting a goal calls the Pulse REST API as the user: create a metric definition from the data source field (POST /pulse/definitions), create their metric on it (POST /pulse/metrics:getOrCreate), save the goal (PATCH /pulse/metrics/{id}) and follow it (POST /pulse/subscriptions). The card value comes from POST /pulse/insights/ban.`,
         security: `${RLS(me, SCOPE_KEYS)} The new definition and metric are scoped to this client, and only metrics this client created here can be changed or deleted from the portal — shared metrics are never touched.`,
-        why: 'Tableau Pulse has a full REST API, so “set your own goal” is a product feature, not a services project: the portal creates a real Pulse metric straight from the governed data source in a couple of seconds — no analyst, no new dashboard, no dependency on existing content. The goal lives in Tableau, so Pulse tracks progress to it, “Needs attention” measures against it, and the customer follows it like any other metric. Deleting the goal removes the metric from Tableau too. Apex includes it in Premium.'
+        why: 'Tableau Pulse has a full REST API, so “set your own goal” is a product feature, not a services project: the portal creates a real Pulse metric straight from the governed data source in a couple of seconds — no analyst, no new dashboard, no dependency on existing content. The goal lives in Tableau, so Pulse tracks progress to it, “Needs attention” measures against it, and the customer follows it like any other metric. Deleting the goal removes the metric from Tableau too. Merkle includes it in Premium.'
       };
     case 'alerts':
       return {
@@ -156,7 +156,7 @@ export function provenance(key, me, extra = {}) {
       return {
         tag: 'VizQL Data Service',
         freshness: 'Live: queried from Tableau when the page opens (cached for 5 minutes).',
-        source: `VizQL Data Service queries as you against “${VI_SOURCE}” (availability, capacity, the holiday forecast, mainframe, spend vs budget) and “${AI_SOURCE}” (AI token spend). The forecast rows come from Apex’s capacity planning model.`,
+        source: `VizQL Data Service queries as you against “${VI_SOURCE}” (availability, capacity, the holiday forecast, mainframe, spend vs budget) and “${AI_SOURCE}” (AI token spend). The forecast rows come from Merkle’s capacity planning model.`,
         security: RLS(me, SCOPE_KEYS),
         why: 'The briefing is drawn by the portal, but every number on it is a Tableau query on the same governed data sources as the dashboards and Pulse metrics — so the tile, the chart and the Pulse alert can’t disagree, and each person sees only the services their access allows.'
       };

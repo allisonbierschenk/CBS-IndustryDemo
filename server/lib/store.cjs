@@ -42,7 +42,7 @@ function canAccessView(tenant, viewKey) {
 function scopeFor(user) {
   const a = user.attributes || {};
   const list = (k) => (Array.isArray(a[k]) ? a[k] : a[k] ? [a[k]] : []);
-  // Apex: 'service tower' / 'service' (falls back to the Apex 'service line' / 'engagement type' attributes).
+  // Merkle: 'service tower' / 'service' (falls back to the Merkle 'service line' / 'engagement type' attributes).
   const towers = list('service tower');
   const services = list('service');
   const scope = {
@@ -80,7 +80,7 @@ function engagementsFor(user, tenant) {
 /** Demo Slack destinations for a tenant when Slack isn't connected (display names only, nothing is posted). */
 function demoSlackChannelsFor(tenant) {
   const slug = String(tenant.shortName || tenant.clientName).toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return [`#${slug}-apex`, `#${slug}-it-leadership`, `#${slug}-infrastructure-ops`, '@ Your Apex client partner'];
+  return [`#${slug}-merkle`, `#${slug}-it-leadership`, `#${slug}-infrastructure-ops`, '@ Your Merkle client partner'];
 }
 
 /** "Northstar Enterprises" → "northstar-enterprises" (how Slack names a channel created from that name). */
@@ -91,7 +91,7 @@ const slackSlug = (name) => String(name || '').toLowerCase().replace(/&/g, 'and'
  * channel in Slack is picked up automatically. A channel belongs to a customer when its name is the customer's client
  * name or short name as Slack writes it ("Northstar Enterprises" → #northstar-enterprises, "Crestline" → #crestline).
  * A portfolio tenant ('clientNames') gets the channels of every client it spans. Exact names only, so an internal
- * channel such as #crestline-apex-internal is never offered to the customer.
+ * channel such as #crestline-merkle-internal is never offered to the customer.
  * channels: [{ id, name, ... }] from the Slack API.
  */
 function slackChannelsFor(tenant, channels = []) {

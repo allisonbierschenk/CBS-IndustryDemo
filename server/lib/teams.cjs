@@ -9,11 +9,11 @@ const sent = []; // newest last; in memory only (demo)
 
 /** Mock Teams destinations for a tenant: its team's channels, plus people it could chat with. */
 function directoryFor(tenant, users) {
-  const team = `${tenant.shortName || tenant.clientName} × Apex`;
+  const team = `${tenant.shortName || tenant.clientName} × Merkle`;
   const channels = ['General', 'Infrastructure Ops', 'IT Leadership'].map((c) => ({ id: `${tenant.id}:${c.toLowerCase().replace(/\s+/g, '-')}`, team, name: c }));
   const people = [
     ...users.filter((u) => u.tenantId === tenant.id).map((u) => ({ name: u.name, email: u.email, title: u.title || '' })),
-    ...(tenant.accountManager?.email ? [{ name: tenant.accountManager.name, email: tenant.accountManager.email, title: `${tenant.accountManager.title || 'Client Partner'} · Apex` }] : [])
+    ...(tenant.accountManager?.email ? [{ name: tenant.accountManager.name, email: tenant.accountManager.email, title: `${tenant.accountManager.title || 'Client Partner'} · Merkle` }] : [])
   ];
   return { team, channels, people };
 }
@@ -58,7 +58,7 @@ function card(body, { mention, link }) {
     $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
     version: '1.5',
     body,
-    ...(link ? { actions: [{ type: 'Action.OpenUrl', title: 'Open the Apex portal', url: link }] } : {}),
+    ...(link ? { actions: [{ type: 'Action.OpenUrl', title: 'Open the Merkle portal', url: link }] } : {}),
     msteams: { width: 'Full', ...(mention ? { entities: [mentionEntity(mention)] } : {}) }
   };
 }
@@ -74,7 +74,7 @@ function conversationCard({ agent, sharedBy, client, scope, note, mention, turns
   turns.forEach((t, i) => {
     body.push({ type: 'Container', separator: true, spacing: 'Medium', items: [text(`**Q${i + 1}. ${stripTags(t.question)}**`), text(toCardMarkdown(t.answer) || '_No answer was returned._')] });
   });
-  body.push(text(`${scope ? `${scope} · ` : ''}From the Apex client portal`, { size: 'Small', isSubtle: true, spacing: 'Medium' }));
+  body.push(text(`${scope ? `${scope} · ` : ''}From the Merkle client portal`, { size: 'Small', isSubtle: true, spacing: 'Medium' }));
   return card(body, { mention, link });
 }
 
@@ -96,7 +96,7 @@ function selectionCard({ sharedBy, client, view, worksheet, note, mention, colum
     });
   }
   const more = (rows?.length || 0) - shown.length;
-  body.push(text(`${more > 0 ? `+${more} more rows not shown · ` : ''}From the Apex client portal`, { size: 'Small', isSubtle: true }));
+  body.push(text(`${more > 0 ? `+${more} more rows not shown · ` : ''}From the Merkle client portal`, { size: 'Small', isSubtle: true }));
   return card(body, { mention, link });
 }
 
@@ -117,7 +117,7 @@ function attentionCard({ sharedBy, client, note, mention, summary, metrics = [],
   if (onTrack.length) body.push(text(`**On track:** ${onTrack.map((o) => `${o.name}${o.note ? ` (${o.note})` : ''}`).join(' · ')}`, { color: 'Good', separator: true }));
   const md = toCardMarkdown(summary);
   if (md) body.push({ type: 'Container', separator: true, spacing: 'Medium', items: [text('**Full summary from Tableau Pulse**'), text(md)] });
-  body.push(text('From the Apex client portal', { size: 'Small', isSubtle: true }));
+  body.push(text('From the Merkle client portal', { size: 'Small', isSubtle: true }));
   return card(body, { mention, link });
 }
 

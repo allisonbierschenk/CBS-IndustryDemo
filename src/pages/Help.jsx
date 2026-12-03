@@ -6,8 +6,8 @@ import Crumbs from '../components/Crumbs.jsx';
 
 const KPIS = [
   ['Service Availability', 'Share of minutes each managed service was available, averaged across services. Your SLA is 99.95%; the dashboard bars show each service against it.'],
-  ['Capacity Utilization', 'Average share of provisioned capacity in use (compute, storage, network, mainframe). Apex keeps 25% headroom, so 75% is the target maximum.'],
-  ['Forecast Utilization', 'Apex’s demand forecast for the coming weeks, from seasonal history and your planned events. Shown in red after today on the capacity charts.'],
+  ['Capacity Utilization', 'Average share of provisioned capacity in use (compute, storage, network, mainframe). Merkle keeps 25% headroom, so 75% is the target maximum.'],
+  ['Forecast Utilization', 'Merkle’s demand forecast for the coming weeks, from seasonal history and your planned events. Shown in red after today on the capacity charts.'],
   ['Virtual Servers Required', 'Virtual servers Hybrid Cloud Compute needs to stay under the 75% headroom target at forecast demand (40 are provisioned today).'],
   ['Mainframe MIPS Consumed', 'Average daily MIPS used on z/OS, against 5,200 MIPS installed.'],
   ['Mainframe Batch On-Time Rate', 'Share of batch jobs (order management, inventory, payments) completed inside their window.'],
@@ -45,10 +45,10 @@ export default function Help() {
             that service.
           </li>
           <li>
-            <b>Hover</b> any chart for exact values. On the capacity charts, black is actual and red is Apex&apos;s forecast.
+            <b>Hover</b> any chart for exact values. On the capacity charts, black is actual and red is Merkle&apos;s forecast.
           </li>
           <li>
-            <b>Select marks</b> to explain them with Pulse, share them to Slack or Teams, or ask your Apex team to act.
+            <b>Select marks</b> to explain them with Pulse, share them to Slack or Teams, or ask your Merkle team to act.
           </li>
           {hasAi && (
             <li>
@@ -63,7 +63,7 @@ export default function Help() {
             </li>
           )}
           <li>
-            <b>Premium Peer Benchmarks</b> compare your services with an anonymized peer group of Apex customers
+            <b>Premium Peer Benchmarks</b> compare your services with an anonymized peer group of Merkle customers
             {me.entitlements.includes('benchmarks') ? ' and are included in your subscription.' : ' and are available with a Premium subscription.'}
           </li>
         </ul>
@@ -83,9 +83,9 @@ export default function Help() {
 
       <section className="doc-section">
         <h2>Still have a question?</h2>
-        <p>Your Apex team can walk through any metric, forecast or service with you.</p>
+        <p>Your Merkle team can walk through any metric, forecast or service with you.</p>
         <button className="btn btn-dark" onClick={() => contact('Data or dashboard question')}>
-          Contact your Apex team
+          Contact your Merkle team
         </button>
       </section>
     </div>

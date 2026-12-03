@@ -102,7 +102,7 @@ export default function SlackDialog({ selection, what, title, onClose }) {
               <span className="slack-avatar">{me.user.name.split(' ').map((p) => p[0]).join('').slice(0, 2)}</span>
               <div>
                 <div className="slack-meta">
-                  <b>{me.user.name}</b> <span>{app === 'teams' ? `via Apex portal · ${describeTeamsDestination(teamsDest, teamsDir)} · preview` : slack.connected ? `via Apex portal · ${describeDestination(dest, directory.people)}` : 'via Apex portal'}</span>
+                  <b>{me.user.name}</b> <span>{app === 'teams' ? `via Merkle portal · ${describeTeamsDestination(teamsDest, teamsDir)} · preview` : slack.connected ? `via Merkle portal · ${describeDestination(dest, directory.people)}` : 'via Merkle portal'}</span>
                 </div>
                 <p>{message}</p>
                 <div className="slack-card">

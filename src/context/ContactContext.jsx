@@ -1,4 +1,4 @@
-// "Contact your Apex team" — one dialog the whole portal can open, optionally pre-set to a topic.
+// "Contact your Merkle team" — one dialog the whole portal can open, optionally pre-set to a topic.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import Icon from '../components/Icon.jsx';
@@ -52,7 +52,7 @@ function ContactDialog({ initial, onClose }) {
         <div className="modal-head">
           <div>
             <div className="kicker">{me.tenant.clientName}</div>
-            <h3 id="contact-title">Contact your Apex team</h3>
+            <h3 id="contact-title">Contact your Merkle team</h3>
           </div>
           <button className="icon-btn" aria-label="Close" onClick={onClose}>
             ✕
@@ -65,7 +65,7 @@ function ContactDialog({ initial, onClose }) {
               <Icon name="check" />
               <div>
                 <b>Message received · Reference {state.ref}</b>
-                Sent to {state.to ? `${state.to.name} (${state.to.email})` : 'your Apex team'}. They&apos;ll reply to {me.user.email}. Quote the reference if you follow up.
+                Sent to {state.to ? `${state.to.name} (${state.to.email})` : 'your Merkle team'}. They&apos;ll reply to {me.user.email}. Quote the reference if you follow up.
               </div>
             </div>
             <div className="modal-actions">

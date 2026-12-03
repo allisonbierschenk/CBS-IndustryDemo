@@ -9,7 +9,7 @@ const API = 'https://slack.com/api/';
 // Friendly messages for the Slack error codes a portal user can actually hit.
 const ERRORS = {
   channel_not_found: 'That Slack channel doesn’t exist (or it’s private and the app hasn’t been invited).',
-  not_in_channel: 'The app isn’t in that private channel. Run /invite @Apex Client Portal in the channel, then try again.',
+  not_in_channel: 'The app isn’t in that private channel. Run /invite @Merkle Client Portal in the channel, then try again.',
   is_archived: 'That Slack channel is archived.',
   users_not_found: 'No one in the Slack workspace has that email address.',
   user_not_found: 'That Slack user wasn’t found.',
