@@ -871,7 +871,7 @@ textarea.input { resize: vertical; min-height: 110px; }
 .att-row.is-watch { border-left-color: #d99a1e; }
 .att-status.is-watch { background: #fdf6e7; color: #9a6700; border-color: #ecd08f; }
 .att-count { font-size: 11.5px; color: var(--faint); font-weight: 600; }
-.att-facts dt.sig-unusual { color: var(--bad); }
+.att-facts dt.sig-unusual, .att-facts dt.sig-budget { color: var(--bad); }
 .att-drivers { display: flex; flex-direction: column; gap: 2px; }
 .att-driver i { font-style: normal; font-weight: 700; color: var(--ink); margin-right: 4px; }
 .att-ontrack { display: flex; gap: 8px; align-items: baseline; margin: 8px 14px 0; font-size: 12.5px; color: var(--muted); }

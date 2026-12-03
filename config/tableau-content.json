@@ -123,7 +123,7 @@
         "label": "Infrastructure",
         "requires": [],
         "view": "valueIntelligence",
-        "dateField": "Date"
+        "dateField": "Adjusted Date"
       },
       {
         "name": "Kyndryl - AI Token Usage",
@@ -132,7 +132,7 @@
           "aiUsage"
         ],
         "view": "aiUsage",
-        "dateField": "Date"
+        "dateField": "Adjusted Date"
       }
     ],
     "_dateField": "dateField = the date field the Pulse metrics use (their time_dimension). The Data Agent filters to year to date on it by default."
