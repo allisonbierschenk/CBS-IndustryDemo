@@ -69,7 +69,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     /* no cache yet */
   }
   const saveAttention = () => require('fs').writeFile(ATTENTION_FILE, JSON.stringify(Object.fromEntries(attentionCache)), () => {});
-  const ATTENTION_FORMAT = 10; // bump when the cached shape changes so old entries are ignored
+  const ATTENTION_FORMAT = 13; // bump when the cached shape changes so old entries are ignored
   const attentionKey = (user) => `v${ATTENTION_FORMAT}|${user.id}|${cfg.attention.question}`;
   const attentionTtl = () => (cfg.attention?.cacheMinutes || 15) * 60 * 1000;
 
@@ -114,6 +114,23 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
    * Insights name their metric in their text (the answer's citation ids don't match insight ids),
    * so they're matched by name, longest first so names can't collide.
    */
+  /** The Pulse Agent question for an attention row, worded for the period the row compares. */
+  function askFor(name, dir, comparison) {
+    const way = dir === 'up' ? 'up' : 'down';
+    const went = dir === 'up' ? 'go up' : 'go down';
+    switch (comparison?.granularity) {
+      case 'month':
+        return `Why did ${name} ${went} last month compared with the month before, and what is driving it?`;
+      case 'quarter':
+        return `Why did ${name} ${went} last quarter compared with the quarter before, and what is driving it?`;
+      case 'week':
+        return `Why did ${name} ${went} last week compared with the week before, and what is driving it?`;
+      default:
+        // No year in the question: Pulse reads "vs 2025" as "report on 2025" and answers about the wrong period.
+        return `Why is ${name} ${way} this year, and what is driving it?`;
+    }
+  }
+
   function attentionRows(ctx, sourceInsights, content, tenant) {
     const plain = (m) => String(m || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
     const byLength = [...ctx].sort((a, b) => b.item.metadata.name.length - a.item.metadata.name.length);
@@ -168,7 +185,9 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
         // No year in the question: Pulse reads "vs 2025" as "report on 2025" and answers about the wrong period
         // (verified: it returned 2025 vs 2024 and "not enough information"). "this year" keeps the metric's own
         // period — the current year to date, compared with last year — which is what this row shows.
-        ask: `Why is ${name} ${dir === 'up' ? 'up' : 'down'} this year, and what is driving it?`,
+        // Ask about the same period this row compares. For a month-over-month row, "this year" makes Pulse answer
+        // year to date instead (verified: "Why is AI Hours Saved down this year?" → "it is not down… up 76.9% YTD").
+        ask: askFor(name, dir, f.comparison_time_period),
         _mag: Math.abs(f.difference?.relative?.raw || 0)
       });
     }

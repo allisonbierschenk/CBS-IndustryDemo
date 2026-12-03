@@ -43,7 +43,28 @@ function chipFrom(markup) {
   return { metric: plain(metric), value: value.trim(), change: keyword ? plain(keyword) : spanNumbers[1] || null, dir: direction(keyword || plain(markup)) };
 }
 
-const formatFor = (markup) => (/\d%/.test(plain(markup)) ? 'percent' : /\$\d/.test(plain(markup)) ? 'currency' : 'number');
+const metricOf = (card) => plain(/<span data-type="metric">(.*?)<\/span>/.exec(card?.markup || '')?.[1] || '');
+const formatOf = (value) => (/%\s*$/.test(value) ? 'percent' : /^-?\$/.test(value) ? 'currency' : 'number');
+
+/** Axis format for the chart, from the charted metric's own value as Pulse formatted it.
+ *  (Scanning the answer text for "%" turned an hours chart into "1000000%" when the answer said "up 76.9%".) */
+function chartFormat(chartCard, msg) {
+  const metric = metricOf(chartCard);
+  const same = msg.insightCards.find((c) => c.facts?.now && metricOf(c) === metric);
+  if (same) return formatOf(same.facts.now);
+  const value = [...(chartCard.markup || '').matchAll(/<span data-type="number">(.*?)<\/span>/g)].map((m) => plain(m[1]))[0];
+  return value ? formatOf(value) : 'number';
+}
+
+/** Line colour from the charted metric's own change (Pulse's facts), not the answer's wording
+ *  ("is not down" read as down and drew a rising metric in red). */
+function chartTone(chartCard, msg, chips) {
+  const metric = metricOf(chartCard);
+  const chip = chips.find((c) => c.metric === metric);
+  if (chip) return chip.dir;
+  const keyword = /<span data-type="insight-type-keyword">(.*?)<\/span>/.exec(chartCard.markup || '')?.[1];
+  return keyword ? direction(plain(keyword)) : 'flat';
+}
 
 function Answer({ msg }) {
   // Pulse's facts first (value + relative change, matching the dashboard); the markup fallback only if a metric has none.
@@ -80,7 +101,7 @@ function Answer({ msg }) {
         </div>
       )}
       {chartCard && (
-        <TrendChart points={chartCard.series.points} format={formatFor(msg.content + chartCard.markup)} tone={direction(msg.content.split('\n')[0])} />
+        <TrendChart points={chartCard.series.points} format={chartFormat(chartCard, msg)} tone={chartTone(chartCard, msg, uniqueChips)} />
       )}
       {msg.content ? <PulseMarkup text={msg.content} /> : <p className="muted">No insight available.</p>}
     </article>
