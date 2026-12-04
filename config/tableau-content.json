@@ -74,7 +74,7 @@
     "aiUsage": {
       "title": "AI Token Usage & Spend",
       "subtitle": "Token spend by provider · AI spend vs budget · what's driving spend by application and model · business units · cost per 1M tokens",
-      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/ApexManagedServices-AIUsageSpendApp/AIUsageandSpendApp",
+      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/ApexManagedServices-AIUsageSpendApp/AIUsageandSpend",
       "width": 1366,
       "height": 1150,
       "requires": [
