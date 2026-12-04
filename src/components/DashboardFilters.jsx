@@ -22,7 +22,10 @@ const worksheetsOf = (viz) => {
  *  Read per worksheet: dashboard.getFiltersAsync() fails outright ("Enum Mapping not found for: other") when any
  *  sheet also has a relative-date filter, and a worksheet with one fails the same way, so skip those. */
 async function filtersByField(viz) {
-  const list = (await Promise.all(worksheetsOf(viz).map((ws) => ws.getFiltersAsync().catch(() => [])))).flat();
+  // Each worksheet gets a few seconds: right after a filter change Tableau can sit on one worksheet's answer
+  // for 7 s+ while the others answer in ~300 ms. Every worksheet carries the same filters, so the rest are enough.
+  const read = (ws) => Promise.race([ws.getFiltersAsync(), new Promise((r) => setTimeout(() => r([]), 4000))]).catch(() => []);
+  const list = (await Promise.all(worksheetsOf(viz).map(read))).flat();
   const byField = new Map();
   for (const f of list) if (f.filterType === 'categorical') byField.set(f.fieldName, [...(byField.get(f.fieldName) || []), f]);
   return byField;
@@ -31,20 +34,19 @@ async function filtersByField(viz) {
 const valueOf = (fl) => (!fl || fl.isAllSelected || !fl.appliedValues?.length ? ALL : String(fl.appliedValues[0].value ?? fl.appliedValues[0].formattedValue));
 const currentValue = (fls) => valueOf(fls?.[0]);
 
-/** The values a field can take given the other filters: the union of each worksheet's relevant domain. */
+/** The values a field can take given the other filters. One worksheet's relevant domain is enough (every
+ *  worksheet carries the same filters) and keeps this to one Tableau call per field. */
 async function domainOf(fls) {
-  const domains = await Promise.all(fls.map((fl) => fl.getDomainAsync('relevant').catch((e) => (console.warn(`[filters]  domain failed:`, e?.message || e), null))));
-  const values = new Set();
-  for (const d of domains) for (const v of d?.values || []) values.add(String(v.value ?? v.formattedValue));
+  const read = (fl, kind) => fl.getDomainAsync(kind).then((d) => d.values.map((v) => String(v.value ?? v.formattedValue))).catch(() => []);
+  let values = await read(fls[0], 'relevant');
   // Tableau returns an EMPTY relevant domain once the (preloaded) viz has been hidden on another page, and it
   // stays empty after the page is shown again; the database domain is still right. Fall back to it so the
   // dropdown never ends up with nothing to choose.
-  if (!values.size) {
-    const all = await Promise.all(fls.map((fl) => fl.getDomainAsync('database').catch(() => null)));
-    for (const d of all) for (const v of d?.values || []) values.add(String(v.value ?? v.formattedValue));
-    if (values.size) console.info(`[filters] ${fls[0].fieldName}: relevant values empty, using every value`);
+  if (!values.length) {
+    values = await read(fls[0], 'database');
+    if (values.length) console.info(`[filters] ${fls[0].fieldName}: relevant values empty, using every value`);
   }
-  return [...values].sort((a, b) => a.localeCompare(b));
+  return [...new Set(values)].sort((a, b) => a.localeCompare(b));
 }
 
 // Tableau sometimes never settles a filter call (seen on worksheets of a preloaded viz after it was hidden
@@ -58,7 +60,7 @@ async function applyToDashboard(viz, field, value) {
   const dash = viz.workbook.activeSheet;
   if (isDashboard(viz) && dash.applyFilterAsync) {
     try {
-      return await withTimeout(value === ALL ? dash.applyFilterAsync(field, [], 'all') : dash.applyFilterAsync(field, [value], 'replace'), 8000, 'dashboard filter');
+      return await withTimeout(value === ALL ? dash.applyFilterAsync(field, [], 'all') : dash.applyFilterAsync(field, [value], 'replace'), 4000, 'dashboard filter');
     } catch (e) {
       console.warn(`[filters] dashboard.applyFilterAsync(${field}) failed, applying per worksheet:`, e?.message || e);
     }
@@ -75,6 +77,7 @@ export default function DashboardFilters({ viz, filters, onChange, request }) {
   const [state, setState] = useState(() => Object.fromEntries(filters.map((f) => [f.field, { options: [], value: ALL, missing: false }])));
   const [busy, setBusy] = useState(true);
   const applying = useRef(false);
+  const lastApply = useRef(0); // when our own apply last finished (Tableau's filterchanged events trail it)
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -95,6 +98,9 @@ export default function DashboardFilters({ viz, filters, onChange, request }) {
       setState((s) => {
         const next = { ...s };
         for (const [field, values] of updates) {
+          const had = next[field].options.length;
+          if (values === null && had) continue; // no answer this time: keep the options we have
+          if (values && !values.length && had) continue;
           next[field] = { ...next[field], options: values || [], missing: values === null };
         }
         return next;
@@ -124,7 +130,7 @@ export default function DashboardFilters({ viz, filters, onChange, request }) {
   useEffect(() => {
     const fields = new Set(filters.map((f) => f.field));
     const onFilterChanged = async (e) => {
-      if (applying.current || !fields.has(e.detail.fieldName)) return;
+      if (applying.current || Date.now() - lastApply.current < 10000 || !fields.has(e.detail.fieldName)) return;
       const f = await e.detail.getFilterAsync().catch(() => null);
       if (!f) return;
       const value = f.isAllSelected || !f.appliedValues?.length ? ALL : String(f.appliedValues[0].value ?? f.appliedValues[0].formattedValue);
@@ -148,6 +154,7 @@ export default function DashboardFilters({ viz, filters, onChange, request }) {
       console.warn(`[filters] ${field} = ${value || '(All)'} failed:`, e?.message || e);
     } finally {
       applying.current = false;
+      lastApply.current = Date.now();
       setBusy(false);
     }
   };
@@ -170,6 +177,13 @@ export default function DashboardFilters({ viz, filters, onChange, request }) {
 
   const reset = async () => {
     for (const f of filters) if (state[f.field].value !== ALL) await apply(f.field, ALL);
+    // Everything is cleared: show every value again.
+    setState((s) => {
+      const next = { ...s };
+      for (const f of filters) next[f.field] = { ...next[f.field], options: [] };
+      return next;
+    });
+    await withTimeout(refreshOptions(null), 8000, 'filter options').catch((e) => console.warn('[filters]', e.message));
   };
 
   const active = filters.some((f) => state[f.field].value !== ALL);
