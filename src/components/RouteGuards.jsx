@@ -21,7 +21,7 @@ export function RequireView({ view, children }) {
           This analytics experience isn’t part of {me.tenant.clientName}’s portal
         </h1>
         <p className="muted">
-          Additional dashboards are provisioned per service. Your Infrastructure Overview covers every service Merkle
+          Additional dashboards are provisioned per service. Your Infrastructure Overview covers every service ALPA
           manages for you.
         </p>
         <Link className="btn btn-dark" to="/dashboards">

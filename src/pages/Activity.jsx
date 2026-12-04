@@ -1,4 +1,4 @@
-// Portal activity log (Merkle administrators): sign-ins, dashboard views, exports, shares, subscriptions…
+// Portal activity log (ALPA administrators): sign-ins, dashboard views, exports, shares, subscriptions…
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../lib/api.js';
 import Crumbs from '../components/Crumbs.jsx';
@@ -24,7 +24,7 @@ const LABELS = {
   upgrade: 'Upgraded to Premium',
   authoring: 'Built a report',
   feed: 'Data feed refreshed',
-  message: 'Messaged Merkle',
+  message: 'Messaged ALPA',
   'slack-share': 'Shared to Slack (demo)',
   'selection-action': 'Acted on a selection'
 };

@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef } from 'react';
 import * as d3 from 'd3';
 
-const COLORS = { up: '#1f7a4d', down: '#c0392b', flat: '#0a1e50' };
+const COLORS = { up: '#1f7a4d', down: '#c0392b', flat: '#05273e' };
 
 export default function TrendChart({ points, format = 'number', tone = 'flat' }) {
   const wrapRef = useRef(null);

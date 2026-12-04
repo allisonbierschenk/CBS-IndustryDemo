@@ -48,8 +48,8 @@ export default function Benchmarks() {
             <InfoTip kind="benchmarks" label="About Peer Benchmarks" />
           </div>
           <p className="lead">
-            How each service Merkle runs for {me.tenant.shortName} compares with anonymized {(state.data?.vertical?.[0] || me.tenant.industry).toLowerCase()} environments
-            Merkle manages. A 70th percentile means you’re ahead of 70 out of every 100 peers.
+            How each service ALPA runs for {me.tenant.shortName} compares with anonymized {(state.data?.vertical?.[0] || me.tenant.industry).toLowerCase()} environments
+            ALPA manages. A 70th percentile means you’re ahead of 70 out of every 100 peers.
           </p>
         </div>
       </div>
@@ -197,7 +197,7 @@ function BenchmarkBoard({ data, me }) {
         </div>
         {latest && (
           <div className="bullet-list">
-            {/* Merkle: the server maps availability → vrr, service health → health, batch on-time → cycle (see /api/benchmarks). */}
+            {/* ALPA: the server maps availability → vrr, service health → health, batch on-time → cycle (see /api/benchmarks). */}
             <Bullet label="Service Availability" value={latest.vrr} target={latest.vrrTarget} fmt={d3.format('.2%')} min={0.998} max={1} />
             <Bullet label="Service Health" value={latest.health} target={latest.healthTarget} fmt={(v) => `${Math.round(v)}`} max={100} />
             <Bullet label="Mainframe Batch On-Time Rate" value={latest.cycle} target={0.98} fmt={d3.format('.1%')} min={0.95} max={1} />
@@ -494,7 +494,7 @@ function TrendChart({ series, target, onPick }) {
             <line x1={hover.x} x2={hover.x} y1={m.t} y2={h - m.b} className="bm-cross" />
             {series.map((s) => {
               const p = s.pts.find((q) => +q.date === +hover.date);
-              return p ? <circle key={s.name} cx={hover.x} cy={y(p.v)} r="4" fill="#0a1e50" stroke={s.color} strokeWidth="2" /> : null;
+              return p ? <circle key={s.name} cx={hover.x} cy={y(p.v)} r="4" fill="#05273e" stroke={s.color} strokeWidth="2" /> : null;
             })}
           </g>
         )}

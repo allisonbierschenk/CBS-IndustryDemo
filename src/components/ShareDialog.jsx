@@ -61,7 +61,7 @@ export default function ShareDialog({ title, savedView, viz, filters: filterDefs
         }
         const path = window.location.pathname + (params.toString() ? `?${params}` : '');
         const { url, expiresAt } = await api('/api/links', { method: 'POST', body: { path } });
-        const qr = await QRCode.toDataURL(url, { margin: 1, width: 220, color: { dark: '#0a1e50', light: '#ffffff' } });
+        const qr = await QRCode.toDataURL(url, { margin: 1, width: 220, color: { dark: '#05273e', light: '#ffffff' } });
         const filters = [...params.entries()];
         if (alive) setState({ url, qr, expiresAt, filters });
       } catch (e) {

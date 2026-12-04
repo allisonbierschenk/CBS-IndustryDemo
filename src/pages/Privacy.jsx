@@ -14,7 +14,7 @@ export default function Privacy() {
       <div className="page-head">
         <div>
           <h1>Data &amp; privacy</h1>
-          <p className="lead">How your operational data is protected in the Merkle client portal.</p>
+          <p className="lead">How your operational data is protected in the ALPA client portal.</p>
         </div>
       </div>
 
@@ -22,7 +22,7 @@ export default function Privacy() {
         <h2>Who can see your data</h2>
         <p>
           Only users from {org} who have been granted portal access. Every dashboard is filtered to {org} inside the analytics
-          platform itself, so no other Merkle customer&apos;s services, financials or operational records are ever returned to your
+          platform itself, so no other ALPA customer&apos;s services, financials or operational records are ever returned to your
           session.
         </p>
       </section>
@@ -30,8 +30,8 @@ export default function Privacy() {
       <section className="doc-section">
         <h2>How you are signed in</h2>
         <p>
-          Your portal session is issued by Merkle. When a dashboard loads, the portal requests a short-lived access token (valid for a
-          few minutes) that identifies you and your organization to Tableau. Merkle&apos;s signing keys never leave Merkle&apos;s servers,
+          Your portal session is issued by ALPA. When a dashboard loads, the portal requests a short-lived access token (valid for a
+          few minutes) that identifies you and your organization to Tableau. ALPA&apos;s signing keys never leave ALPA&apos;s servers,
           and you don&apos;t need a separate analytics login.
         </p>
       </section>
@@ -39,7 +39,7 @@ export default function Privacy() {
       <section className="doc-section">
         <h2>Peer benchmarks</h2>
         <p>
-          Benchmarks compare your services with aggregated, anonymized data from other Merkle-managed environments. Individual peer organizations are never named or
+          Benchmarks compare your services with aggregated, anonymized data from other ALPA-managed environments. Individual peer organizations are never named or
           shown, and your own results are only ever shown to {org}.
         </p>
       </section>
@@ -62,9 +62,9 @@ export default function Privacy() {
 
       <section className="doc-section">
         <h2>Questions or requests</h2>
-        <p>For data access, corrections or removal of portal users, contact your Merkle team.</p>
+        <p>For data access, corrections or removal of portal users, contact your ALPA team.</p>
         <button className="btn btn-dark" onClick={() => contact('General question', 'Data & privacy request: ')}>
-          Contact your Merkle team
+          Contact your ALPA team
         </button>
       </section>
     </div>

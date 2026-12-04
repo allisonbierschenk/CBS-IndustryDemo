@@ -190,7 +190,7 @@ function ActionRow({ title, status, signals, issue, expectation, drivers = [], d
             <Icon name="dashboard" />
           </Link>
         )}
-        <button className="att-icon is-dark" onClick={onContact} title="Ask Merkle to act on this" aria-label={`Ask Merkle about ${title}`}>
+        <button className="att-icon is-dark" onClick={onContact} title="Ask ALPA to act on this" aria-label={`Ask ALPA about ${title}`}>
           <Icon name="mail" />
         </button>
       </div>

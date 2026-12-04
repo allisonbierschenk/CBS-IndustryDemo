@@ -1,6 +1,6 @@
 # Builds the AI Usage & Spend data app (one Tableau viz extension per demo) from app.js + styles.css.
 # Needs the scaffolded workspace at BASE (scaffold-data-app + apply_plan.py) and the Tableau plugin scripts at SKILL.
-# Usage: python3 build.py [merkle|apexms|kyndryl|cbs ...]  -> /tmp/dataapp/out/<key>/<key>.twbx
+# Usage: python3 build.py [alpa|apexms|kyndryl|cbs ...]  -> /tmp/dataapp/out/<key>/<key>.twbx
 
 import json, os, shutil, subprocess, sys
 SKILL = '/Users/abierschenk/.claude/plugins/cache/salesforce-native-ai-stack/tableau/1.2.0/skills/tableau-data-app-authoring/scripts'
@@ -8,9 +8,9 @@ BASE = '/tmp/dataapp/unzipped/AI Usage and Spend App'
 FONT = "'Montserrat', 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif"
 GREEN = dict(page='#f7f9f8', surface='#ffffff', ink='#111614', muted='#5e6a66', line='#e2e9e6', accent='#1f7a4d', bad='#c0392b', good='#1f7a4d', hover='#eef3f1', **{'bad-bg': '#fbe4e1', 'good-bg': '#e3f1ea'})
 BRANDS = {
-  'merkle': dict(name='Merkle - AI Usage & Spend App', caption='Apex Managed Services - AI Token Usage', repo='ApexManagedServices-AITokenUsage', date='Adjusted Date', group='Business Unit', kicker='Merkle · AI token tracking',
-                 theme=dict(page='#f7f8fb', surface='#ffffff', ink='#0A1E50', muted='#5b6478', line='#e1e5ee', accent='#F23A1D', bad='#d0341b', good='#1f7a4d', hover='#f1f3f8', **{'bad-bg': '#ffe6e1', 'good-bg': '#e3f1ea'}),
-                 providers={'Anthropic': '#FF644C', 'OpenAI': '#0A1E50', 'Google': '#7C93C8'}),
+  'alpa': dict(name='ALPA - AI Usage & Spend App', caption='Apex Managed Services - AI Token Usage', repo='ApexManagedServices-AITokenUsage', date='Adjusted Date', group='Business Unit', kicker='ALPA · AI token tracking',
+                 theme=dict(page='#f6f8fa', surface='#ffffff', ink='#05273E', muted='#56687a', line='#dfe6ec', accent='#007BC2', bad='#c0392b', good='#1f7a4d', hover='#f1f5f8', **{'bad-bg': '#fbe4e1', 'good-bg': '#e3f1ea'}),
+                 providers={'Anthropic': '#007BC2', 'OpenAI': '#05273E', 'Google': '#E7BB80'}),
   'apexms': dict(name='Apex Managed Services - AI Usage & Spend App', caption='Apex Managed Services - AI Token Usage', repo='ApexManagedServices-AITokenUsage', date='Adjusted Date', group='Business Unit', kicker='Apex Managed Services · AI token tracking',
                  theme=GREEN, providers={'Anthropic': '#D97757', 'OpenAI': '#111614', 'Google': '#4F8A78'}),
   'kyndryl': dict(name='Kyndryl - AI Usage & Spend App', caption='Kyndryl - AI Token Usage', repo='Kyndryl-AITokenUsage', date='Adjusted Date', group='Business Unit', kicker='Kyndryl · AI token tracking',

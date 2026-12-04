@@ -1,4 +1,4 @@
-// Merkle home briefing + AI usage page data — live VizQL Data Service queries, run as the signed-in user, so
+// ALPA home briefing + AI usage page data — live VizQL Data Service queries, run as the signed-in user, so
 // row-level security on the published data sources applies (client name / service tower / service).
 //   GET /api/briefing   KPIs (availability, capacity, mainframe, spend vs budget), the holiday capacity story and the
 //                       AI spend alert — every number from Tableau, nothing hard-coded.

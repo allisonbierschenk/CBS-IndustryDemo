@@ -1,5 +1,5 @@
 {
-  "_readme": "Merkle portal user store. 'email' is both the portal identity and the JWT 'sub' — it must EXACTLY match a Tableau Cloud username on the site (add each as Viewer). Every entry in 'attributes' is injected into the Connected App JWT as a user attribute claim and can be read in Tableau with USERATTRIBUTE / USERATTRIBUTEINCLUDES (names are case sensitive). 'client name' must EXACTLY match [Client Name] in the data; 'subscription tier' matches [Subscription Tier] (Premium / Standard). 'service tower' and 'service' (Merkle) list exactly what the user may see and must EXACTLY match [Service Tower] / [Service] in the data (a user missing either sees nothing); multiple 'client name' values span several clients. 'persona' is a display label. 'roles': ['activity'] grants the portal activity log page.",
+  "_readme": "ALPA portal user store. 'email' is both the portal identity and the JWT 'sub' — it must EXACTLY match a Tableau Cloud username on the site (add each as Viewer). Every entry in 'attributes' is injected into the Connected App JWT as a user attribute claim and can be read in Tableau with USERATTRIBUTE / USERATTRIBUTEINCLUDES (names are case sensitive). 'client name' must EXACTLY match [Client Name] in the data; 'subscription tier' matches [Subscription Tier] (Premium / Standard). 'service tower' and 'service' (ALPA) list exactly what the user may see and must EXACTLY match [Service Tower] / [Service] in the data (a user missing either sees nothing); multiple 'client name' values span several clients. 'persona' is a display label. 'roles': ['activity'] grants the portal activity log page.",
   "users": [
     {
       "id": "u-northstar",
@@ -252,5 +252,5 @@
     }
   ],
   "_slackEmail": "Optional per user: 'slackEmail' = the email of the Slack account that plays this persona (defaults to 'email'). When it matches a Slack user, shares appear under that person's name and picture, tag them, and a DM opens a group chat with them and the recipient so the conversation continues in Slack.",
-  "_hidden": "Optional per user: 'hidden': true keeps the user in the store (their Tableau account, Slack mapping and Merkle content still work) but leaves them off the sign-in page. The Merkle demo shows only the Crestline Partners users."
+  "_hidden": "Optional per user: 'hidden': true keeps the user in the store (their Tableau account, Slack mapping and ALPA content still work) but leaves them off the sign-in page. The ALPA demo shows only the Crestline Partners users."
 }

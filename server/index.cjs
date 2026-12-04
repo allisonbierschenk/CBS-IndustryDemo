@@ -1,6 +1,6 @@
-// Merkle client portal (server) — built on the Merkle Client Value Intelligence portal
+// ALPA client portal (server) — built on the ALPA Client Value Intelligence portal
 // Responsibilities:
-//   • Sign demo users in from the Merkle user store (server/data/users.json)
+//   • Sign demo users in from the ALPA user store (server/data/users.json)
 //   • Resolve tenant + entitlements server-side (Standard vs Premium, Northstar transportation)
 //   • Mint Tableau Connected App (Direct Trust) JWTs with the user's 'client name' attribute
 //   • Hand out Tableau view / Pulse URLs ONLY for content the customer is entitled to
@@ -802,8 +802,8 @@ app.post('/api/teams/conversation', requireUser, (req, res) => {
   }
 });
 
-// ── Messages to the Merkle engagement team (contact form + Premium requests) ──
-// Demo: messages are kept in memory and written to the server log for the Merkle team.
+// ── Messages to the ALPA engagement team (contact form + Premium requests) ──
+// Demo: messages are kept in memory and written to the server log for the ALPA team.
 const messages = [];
 const TOPICS = ['General question', 'Request a change', 'Capacity request', 'Incident or service issue', 'AI usage & spend', 'Data or dashboard question', 'Schedule a review', 'Premium subscription', 'Billing'];
 app.post('/api/messages', requireUser, (req, res) => {
@@ -814,7 +814,7 @@ app.post('/api/messages', requireUser, (req, res) => {
   const to = req.tenant.accountManager || null;
   const entry = { ref, at: new Date().toISOString(), client: req.tenant.clientName, from: req.user.email, to: to?.email || null, topic, body };
   messages.push(entry);
-  console.log('✉ message for the Merkle team', entry);
+  console.log('✉ message for the ALPA team', entry);
   activity.record(req.user, req.tenant, 'message', { topic, to: to?.email || '', ref });
   res.json({ ok: true, ref, topic, to });
 });
@@ -852,7 +852,7 @@ const strictPort = env.production || !!process.env.DYNO || process.env.PORT_STRI
 });
 
 function onListening() {
-  console.log(`\nMerkle client portal API → http://localhost:${env.port}`);
+  console.log(`\nALPA client portal API → http://localhost:${env.port}`);
   if (!env.server || !env.clientId) console.warn('⚠ Tableau Connected App not configured — embeds will show configuration placeholders.');
   console.log('  Login: one click per demo user (no password)');
   console.log(`  JWT user attributes: every key in users.json 'attributes' (required: '${env.attributeClaim}')  ·  embed scopes: ${(env.embedScopes.length ? env.embedScopes : DEFAULT_SCOPES).join(', ')}`);

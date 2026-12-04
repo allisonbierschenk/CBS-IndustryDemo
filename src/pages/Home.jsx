@@ -1,4 +1,4 @@
-// Home — a personalized Merkle briefing: what's happening, what needs attention, what you can do next.
+// Home — a personalized ALPA briefing: what's happening, what needs attention, what you can do next.
 // Every number is queried live from Tableau as the signed-in user (GET /api/briefing → VizQL Data Service),
 // so row-level security applies. "Needs attention" below it is the Tableau Pulse brief over the metrics they follow.
 import { useEffect, useState } from 'react';
@@ -88,7 +88,7 @@ export default function Home() {
             {greeting()}, {first} · {me.tenant.clientName}
           </div>
           <h1>Here&apos;s what&apos;s happening, what needs attention, and what you can do next.</h1>
-          <p>Your Merkle-managed environment{d?.asOf ? ` as of ${longDate(d.asOf)}` : ''}: data centers, mainframe, cloud, network and AI platform.</p>
+          <p>Your ALPA-managed environment{d?.asOf ? ` as of ${longDate(d.asOf)}` : ''}: data centers, mainframe, cloud, network and AI platform.</p>
         </div>
       </section>
 
@@ -186,7 +186,7 @@ export default function Home() {
                 </button>
                 <button className="btn btn-dark btn-sm" onClick={requestCapacity}>
                   <Icon name="mail" />
-                  Request {cap.additional} servers from Merkle
+                  Request {cap.additional} servers from ALPA
                 </button>
               </div>
             </article>
@@ -227,7 +227,7 @@ export default function Home() {
                 </button>
                 <button className="btn btn-dark btn-sm" onClick={reviewAi}>
                   <Icon name="mail" />
-                  Ask Merkle for a spend review
+                  Ask ALPA for a spend review
                 </button>
               </div>
             </article>
@@ -273,8 +273,8 @@ export default function Home() {
             <span className="choice-ic">
               <Icon name="mail" />
             </span>
-            <b>Request action from Merkle</b>
-            <span>Capacity, changes or a review — goes straight to your Merkle team.</span>
+            <b>Request action from ALPA</b>
+            <span>Capacity, changes or a review — goes straight to your ALPA team.</span>
           </button>
         </div>
       </section>
@@ -303,12 +303,12 @@ function Spark({ points = [], target }) {
     <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
       {target != null && <line x1="0" x2={w} y1={y(target)} y2={y(target)} stroke="#8f8f8f" strokeDasharray="3 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
       <path d={d} fill="none" stroke="#000" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
-      <circle cx={x(vals.length - 1)} cy={y(vals[vals.length - 1])} r="3" fill="#f23a1d" />
+      <circle cx={x(vals.length - 1)} cy={y(vals[vals.length - 1])} r="3" fill="#007bc2" />
     </svg>
   );
 }
 
-/** Hybrid Cloud Compute utilization: actual (black) then forecast (Merkle persimmon), with the headroom target. */
+/** Hybrid Cloud Compute utilization: actual (black) then forecast (ALPA persimmon), with the headroom target. */
 function CapacityChart({ series = [], headroom = 0.75 }) {
   if (series.length < 2) return null;
   const w = 460;
@@ -339,10 +339,10 @@ function CapacityChart({ series = [], headroom = 0.75 }) {
         Headroom target {Math.round(headroom * 100)}%
       </text>
       <path d={path(actual)} fill="none" stroke="#000" strokeWidth="2" />
-      {forecast.length > 1 && <path d={path(forecast, idxF - 1)} fill="none" stroke="#f23a1d" strokeWidth="2.4" strokeDasharray="5 3" />}
+      {forecast.length > 1 && <path d={path(forecast, idxF - 1)} fill="none" stroke="#007bc2" strokeWidth="2.4" strokeDasharray="5 3" />}
       {peakI > 0 && (
         <g>
-          <circle cx={x(peakI)} cy={y(series[peakI].value)} r="4.5" fill="#f23a1d" />
+          <circle cx={x(peakI)} cy={y(series[peakI].value)} r="4.5" fill="#007bc2" />
           <text x={x(peakI)} y={y(series[peakI].value) - 8} textAnchor="middle" fontSize="11" fontWeight="800" fill="#c42a14">
             {Math.round(series[peakI].value * 100)}%
           </text>

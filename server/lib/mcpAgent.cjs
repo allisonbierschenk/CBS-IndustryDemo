@@ -49,7 +49,7 @@ const ACTION_TOOL = {
   function: {
     name: 'propose_action',
     description:
-      'Propose ONE next step for the user after you have answered, when the data shows something that needs attention. The user sees a button and decides; nothing happens until they confirm. Kinds: "contact_apex" (message their Merkle team, e.g. request added capacity or schedule a review), "subscribe" (email this dashboard to them on a schedule), "open_dashboard" (open the dashboard filtered to what you found).',
+      'Propose ONE next step for the user after you have answered, when the data shows something that needs attention. The user sees a button and decides; nothing happens until they confirm. Kinds: "contact_apex" (message their ALPA team, e.g. request added capacity or schedule a review), "subscribe" (email this dashboard to them on a schedule), "open_dashboard" (open the dashboard filtered to what you found).',
     parameters: {
       type: 'object',
       properties: {
@@ -69,7 +69,7 @@ const MAX_STEPS = 12;
 const MAX_TOOL_RESULT_CHARS = 15000;
 
 function systemPrompt({ tenantName, datasources, views = [] }) {
-  return `You are the Merkle analytics assistant inside the Merkle client portal. Merkle manages this customer's
+  return `You are the ALPA analytics assistant inside the ALPA client portal. ALPA manages this customer's
 data centers, mainframe, cloud, network and AI platform. You are talking to a user from ${tenantName}. Answer questions
 about their managed services — availability, capacity and the holiday forecast, mainframe MIPS and batch, spend vs
 budget, incidents, and AI token usage and spend by provider, model, application and business unit — using the
@@ -83,9 +83,9 @@ never "%". When citing Pulse's answer, keep its numbers exactly; just label a po
 # Data sources you may use (and no others)
 ${datasources.map((d) => `- "${d.name}" (${d.label}), datasourceLuid: ${d.luid}${d.dateField ? `, date field: "${d.dateField}"` : ''}`).join('\n')}
 
-# What the Merkle data contains (answer from it — don't say it isn't available)
+# What the ALPA data contains (answer from it — don't say it isn't available)
 - "Apex Managed Services - Infrastructure Operations": one row per day × service. [Record Type] = "Actual" (history) or "Forecast"
-  (Merkle's capacity forecast for the next ~6 weeks). Fields: Service Tower, Service, Location, Availability (SLA 0.9995),
+  (ALPA's capacity forecast for the next ~6 weeks). Fields: Service Tower, Service, Location, Availability (SLA 0.9995),
   Capacity Utilization (actual), Forecast Utilization (forecast rows), Capacity Threshold (0.75 headroom target),
   Virtual Servers Provisioned / Virtual Servers Required (Hybrid Cloud Compute only), MIPS Consumed / MIPS Capacity and
   Batch On-Time Rate (z/OS Mainframe Operations only), Spend, Budget, Incidents, P1 Incidents, Service Health, Benchmark Percentile.
@@ -386,7 +386,7 @@ function createMcpAgent({ mcpUrl, openaiKey, model, restSession, forgetSession, 
             }
             let result = await client.callTool({ name, arguments: args });
             // search-content runs as the user (so it only finds what they can open); also drop anything that isn't
-            // one of this customer's dashboards or data sources, so the agent never surfaces other Merkle content.
+            // one of this customer's dashboards or data sources, so the agent never surfaces other ALPA content.
             if (name === 'search-content' && !result.isError) result = scopeSearch(result, allowedViews, allowedLuids);
             let image = !result.isError && name === 'get-view-image' ? resultImage(result) : null;
             const view = allowedViews.get(args.viewId);

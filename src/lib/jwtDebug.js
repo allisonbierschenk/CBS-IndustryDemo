@@ -20,7 +20,7 @@ export function decodeJwt(token) {
 export function logJwt(token, label = 'Tableau Connected App JWT') {
   if (!token) return;
   const { header, payload } = decodeJwt(token);
-  const style = 'background:#0a1e50;color:#ff644c;padding:3px 8px;border-radius:4px;font-weight:700';
+  const style = 'background:#05273e;color:#e7bb80;padding:3px 8px;border-radius:4px;font-weight:700';
   console.groupCollapsed(`%c${label}%c  sub=${payload.sub}`, style, 'color:inherit');
   console.log('JWT:', token);
   console.log('Header:', header);

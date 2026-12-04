@@ -53,10 +53,10 @@ export default function Login() {
   return (
     <div className="frame">
       <div className="sx-shell">
-        <aside className="sx-brand" aria-label="Merkle client portal">
-          <div className="sx-logo brand"><img className="brand-logo" src="/img/merkle-logo-white.svg" alt="Merkle" /><span className="brand-sub">Client Portal</span></div>
+        <aside className="sx-brand" aria-label="ALPA client portal">
+          <div className="sx-logo brand"><img className="brand-logo" src="/img/alpa-logo.png" alt="ALPA" /><span className="brand-name">Air Line Pilots Association</span><span className="brand-sub">Client Portal</span></div>
           <div className="sx-brand-copy">
-            <div className="sx-kicker">We dream. We do. We deliver.</div>
+            <div className="sx-tagline"><span>Protecting Pilots,</span> Securing Aviation.</div>
             <h1>Your managed environment, in one place.</h1>
             <p>Data centers, mainframe, cloud, network and AI platform — what&apos;s happening, what needs attention, and what to do next.</p>
             <ul className="sx-highlights">
@@ -73,7 +73,7 @@ export default function Login() {
               ))}
             </ul>
           </div>
-          <div className="sx-foot">Merkle · Powered by Tableau</div>
+          <div className="sx-foot">Air Line Pilots Association · Powered by Tableau</div>
         </aside>
 
         <main className="sx-main">
@@ -85,7 +85,7 @@ export default function Login() {
 
           <section className="sx-signin" aria-labelledby="signin-title">
             <h2 id="signin-title">Sign in</h2>
-            <p className="muted">Choose who you are. Each person sees only the services Merkle manages within their access.</p>
+            <p className="muted">Choose who you are. Each person sees only the services ALPA manages within their access.</p>
             {next && <div className="notice info">Sign in to open the shared link. You&apos;ll see it with your own data access.</div>}
             {linkExpired && <div className="notice">That shared link has expired or isn&apos;t valid. Ask the sender for a new one.</div>}
             {error && (

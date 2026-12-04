@@ -59,14 +59,14 @@ function Footer({ clientName }) {
     <div className="container">
       <footer className="footer">
         <span>
-          © {new Date().getFullYear()} Merkle · Client portal for{" "}
+          © {new Date().getFullYear()} ALPA · Client portal for{" "}
           {clientName}
         </span>
         <nav className="footer-links" aria-label="Footer">
           <Link to="/help">Help &amp; KPI definitions</Link>
           <Link to="/privacy">Data &amp; privacy</Link>
           <button className="link-btn" onClick={() => contact()}>
-            Contact your Merkle team
+            Contact your ALPA team
           </button>
         </nav>
       </footer>

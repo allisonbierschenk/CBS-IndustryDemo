@@ -7,8 +7,9 @@ import TierBadge from './TierBadge.jsx';
 
 export function Brand({ to = '/' }) {
   return (
-    <Link className="brand" to={to} aria-label="Merkle client portal home">
-      <img className="brand-logo" src="/img/merkle-logo.svg" alt="Merkle" />
+    <Link className="brand" to={to} aria-label="ALPA client portal home">
+      <img className="brand-logo" src="/img/alpa-logo.png" alt="ALPA" />
+      <span className="brand-name">ALPA</span>
       <span className="brand-sub">Client Portal</span>
     </Link>
   );
@@ -43,7 +44,7 @@ export default function TopBar() {
       <div className="topbar-right">
         <button className="btn btn-dark btn-sm" onClick={() => contact()}>
           <Icon name="mail" />
-          Contact Merkle
+          Contact ALPA
         </button>
         <TierBadge tier={me.tenant.tier} />
         <AccountMenu />

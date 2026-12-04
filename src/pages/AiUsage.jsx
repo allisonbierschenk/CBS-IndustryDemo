@@ -77,7 +77,7 @@ export default function AiUsage() {
         `AI token spend was ${money(m.last.cost)} in ${monthLong(m.last.month)} against a ${money(m.last.budget)} budget (${Math.round((m.last.cost / m.last.budget) * 100)}%).`,
         ...m.apps.slice(0, 3).map((a) => `• ${a.application} (${a.businessUnit}): ${money(a.cost)}, ${a.change >= 0 ? '+' : ''}${money(a.change)} vs the month before`),
         '',
-        'Can Merkle review model routing (e.g. moving routine Copilot traffic to a smaller model) and our AI budgets?'
+        'Can ALPA review model routing (e.g. moving routine Copilot traffic to a smaller model) and our AI budgets?'
       ].join('\n')
     );
 
@@ -99,7 +99,7 @@ export default function AiUsage() {
         {m && (
           <button className="btn btn-dark" onClick={review}>
             <Icon name="mail" />
-            Ask Merkle for a spend review
+            Ask ALPA for a spend review
           </button>
         )}
       </div>

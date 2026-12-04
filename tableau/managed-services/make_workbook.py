@@ -1,4 +1,4 @@
-# Builds the Merkle workbook (two dashboards) over the two published data sources.
+# Builds the ALPA workbook (two dashboards) over the two published data sources.
 import html, sys, uuid
 sid = lambda: f"<simple-id uuid='{{{str(uuid.uuid4()).upper()}}}' />"
 q = lambda s: html.escape(str(s), quote=True)
@@ -161,7 +161,7 @@ def sheet_xml(s):
     if s.axis:
         fd, lo, hi = s.axis
         style = f"<style><style-rule element='axis'><encoding attr='space' class='0' field='{ref(fd)}' field-type='quantitative' max='{hi}' min='{lo}' range-type='fixed' scope='{'cols' if fd in s.cols else 'rows'}' type='space' /></style-rule></style>"
-    title = f"<layout-options><title><formatted-text><run fontcolor='#0A1E50' fontsize='13' bold='true'>{q(s.title)}</run></formatted-text></title></layout-options>"
+    title = f"<layout-options><title><formatted-text><run fontcolor='#05273E' fontsize='13' bold='true'>{q(s.title)}</run></formatted-text></title></layout-options>"
     return f"""<worksheet name='{q(s.name)}'>{title}
   <table>
     <view>
@@ -179,7 +179,7 @@ def sheet_xml(s):
         <mark class='{s.mark}' />
         <encodings>{enc}</encodings>
         {rl}
-        {'' if s.color else "<style><style-rule element='mark'><format attr='mark-color' value='#0A1E50' /></style-rule></style>"}
+        {'' if s.color else "<style><style-rule element='mark'><format attr='mark-color' value='#05273E' /></style-rule></style>"}
       </pane>
     </panes>
     <rows>{rows}</rows>
@@ -191,9 +191,9 @@ def sheet_xml(s):
 ADJ = 'Calculation_APXMS_ADJ_DATE'
 RD = {'Calculation_APXMS_WIN_F': ('-12', '2', 'true', 'month'), 'Calculation_APXMS_WIN_A': ('-12', '-1', 'false', 'month'), 'Calculation_APXMS_YTD': ('0', '0', 'false', 'year'), 'Calculation_APXMS_LAST30': ('-1', '-1', 'false', 'month'), 'Calculation_APXMS_LASTMONTH': ('-1', '-1', 'false', 'month'), 'Calculation_APXMS_FULLMONTHS': ('-24', '-1', 'false', 'month')}
 WIN = lambda c: ('WINDOW', c)
-REC_COLORS = {"Actual": "#0A1E50", "Forecast": "#F23A1D"}
-PROV_COLORS = {"Anthropic": "#FF644C", "OpenAI": "#0A1E50", "Google": "#7C93C8"}
-TOWER_COLORS = {"Cloud & Infrastructure": "#0A1E50", "Mainframe": "#3E5A9A", "Network & Security": "#9AA3B5", "Applications & AI": "#FF644C"}
+REC_COLORS = {"Actual": "#05273E", "Forecast": "#007BC2"}
+PROV_COLORS = {"Anthropic": "#007BC2", "OpenAI": "#05273E", "Google": "#E7BB80"}
+TOWER_COLORS = {"Cloud & Infrastructure": "#05273E", "Mainframe": "#5FB3E3", "Network & Security": "#9AA8B5", "Applications & AI": "#007BC2"}
 INFRA_F = ['Service Tower', 'Service']
 TOK_F = ['Provider', 'Business Unit']
 # Hide the forecast tail on actual-only charts and keep the last 13 months on trends.
@@ -236,7 +236,7 @@ def nid():
     zid[0] += 1
     return zid[0]
 def zone(name, x, y, w, h):
-    return f"<zone h='{h}' id='{nid()}' name='{q(name)}' w='{w}' x='{x}' y='{y}'><zone-style><format attr='border-color' value='#e1e5ee' /><format attr='border-style' value='solid' /><format attr='border-width' value='1' /><format attr='margin' value='4' /><format attr='background-color' value='#ffffff' /></zone-style></zone>"
+    return f"<zone h='{h}' id='{nid()}' name='{q(name)}' w='{w}' x='{x}' y='{y}'><zone-style><format attr='border-color' value='#dfe6ec' /><format attr='border-style' value='solid' /><format attr='border-width' value='1' /><format attr='margin' value='4' /><format attr='background-color' value='#ffffff' /></zone-style></zone>"
 def dashboard(name, w, h, grid):
     # grid: list of rows, each row: (height_units, [names])   (units of 100000)
     zs = ''
@@ -252,7 +252,7 @@ def dashboard(name, w, h, grid):
   <datasources />
   <zones>
     <zone h='100000' id='{nid()}' type-v2='layout-basic' w='100000' x='0' y='0'>{zs}
-      <zone-style><format attr='background-color' value='#f7f8fb' /><format attr='margin' value='8' /></zone-style>
+      <zone-style><format attr='background-color' value='#f6f8fa' /><format attr='margin' value='8' /></zone-style>
     </zone>
   </zones>
   {sid()}
@@ -265,7 +265,7 @@ dash2 = dashboard(D2, 1366, 1100, [(34000, ['AI Spend by Provider', 'AI Spend vs
 
 sheets = infra_sheets + tok_sheets
 PALETTES['infra'] = {'Service Tower': TOWER_COLORS, 'Record Type': REC_COLORS}
-PALETTES['tok'] = {'Provider': PROV_COLORS, "Business Unit": {"Customer Experience": "#FF644C", "Engineering": "#0A1E50", "Finance": "#9AA3B5", "Marketing": "#3E5A9A", "IT Operations": "#F2A08F"}}
+PALETTES['tok'] = {'Provider': PROV_COLORS, "Business Unit": {"Customer Experience": "#007BC2", "Engineering": "#05273E", "Finance": "#9AA8B5", "Marketing": "#5FB3E3", "IT Operations": "#C99A5B"}}
 windows = ''.join(f"<window class='worksheet' name='{q(s.name)}'><cards><edge name='right'><strip size='160'><card type='color' param='[{DS[s.kind]['name']}].{inst(*s.color)}' /></strip></edge></cards>{sid()}</window>" if s.color else f"<window class='worksheet' name='{q(s.name)}'><cards />{sid()}</window>" for s in sheets)
 for dn, names in [(D1, [s.name for s in infra_sheets]), (D2, [s.name for s in tok_sheets])]:
     vps = ''.join(f"<viewpoint name='{q(n)}' />" for n in names)

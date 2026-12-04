@@ -200,7 +200,7 @@ export default function Agent() {
             <h1>Pulse Agent</h1>
             <InfoTip kind="agent" extra={{ source }} label="About the Pulse Agent" />
           </div>
-          <p className="lead">Ask about the services Merkle runs for {me.tenant.shortName} — capacity, availability, mainframe, spend and AI usage. Answers come from your own Tableau Pulse metrics.</p>
+          <p className="lead">Ask about the services ALPA runs for {me.tenant.shortName} — capacity, availability, mainframe, spend and AI usage. Answers come from your own Tableau Pulse metrics.</p>
           <PulseAiNote />
           {multiSource && (
             <div className="seg source-seg" role="radiogroup" aria-label="Data source">

@@ -1,10 +1,10 @@
 {
-  "_readme": "Tableau Cloud content wiring for the Merkle client portal. Two embedded dashboards on the 'Apex Managed Services - Infrastructure & AI Insights' workbook: Infrastructure Overview (every client) and AI Token Usage & Spend (clients with 'aiUsage'). Data sources: 'Apex Managed Services - Infrastructure Operations' and 'Apex Managed Services - AI Token Usage' (published, row-level security on client name / service tower / service). The Merkle Transportation view is kept but hidden (no tenant has 'transportation'). 'requires' lists the entitlements a customer must hold before the server will hand out the URL + token. 'width'/'height' = the dashboard's fixed size in Tableau.",
+  "_readme": "Tableau Cloud content wiring for the ALPA client portal. Two embedded dashboards on the 'Apex Managed Services - Infrastructure & AI Insights' workbook: Infrastructure Overview (every client) and AI Token Usage & Spend (clients with 'aiUsage'). Data sources: 'Apex Managed Services - Infrastructure Operations' and 'Apex Managed Services - AI Token Usage' (published, row-level security on client name / service tower / service). The ALPA Transportation view is kept but hidden (no tenant has 'transportation'). 'requires' lists the entitlements a customer must hold before the server will hand out the URL + token. 'width'/'height' = the dashboard's fixed size in Tableau.",
   "views": {
     "valueIntelligence": {
       "title": "Infrastructure Overview",
       "subtitle": "Holiday capacity forecast · virtual server plan · service availability vs SLA · mainframe MIPS · spend vs budget · peer benchmarks",
-      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/Merkle-InfrastructureAIInsights/InfrastructureOverview",
+      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/ALPA-InfrastructureAIInsights/InfrastructureOverview",
       "width": 1366,
       "height": 1200,
       "requires": [],
@@ -74,7 +74,7 @@
     "aiUsage": {
       "title": "AI Token Usage & Spend",
       "subtitle": "Token spend by provider · AI spend vs budget · what's driving spend by application and model · business units · cost per 1M tokens",
-      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/Merkle-AIUsageSpendApp/AIUsageandSpend",
+      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/ALPA-AIUsageSpendApp/AIUsageandSpend",
       "width": 1366,
       "height": 1150,
       "requires": [
@@ -142,7 +142,7 @@
     "project": "Industry Demo: Professional Services",
     "workbooks": [
       {
-        "name": "Merkle - Infrastructure & AI Insights",
+        "name": "ALPA - Infrastructure & AI Insights",
         "requires": []
       }
     ]

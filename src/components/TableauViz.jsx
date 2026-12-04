@@ -1,4 +1,4 @@
-// <tableau-viz> wrapper. Asks the Merkle server for the view URL (entitlement-checked) and a
+// <tableau-viz> wrapper. Asks the ALPA server for the view URL (entitlement-checked) and a
 // freshly minted Connected App JWT, then mounts the Embedding API v3 web component.
 //
 // Sizing: the dashboard always renders at its true fixed size (width × height from config, then

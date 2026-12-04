@@ -1,4 +1,4 @@
-// Merkle-styled filter bar that drives the embedded dashboard's own categorical filters.
+// ALPA-styled filter bar that drives the embedded dashboard's own categorical filters.
 //  • Options come from Tableau: each filter's *relevant* domain (respects row-level security and the
 //    other filters, so Engagement Type narrows to the selected Service Line).
 //  • Selecting applies the filter with dashboard.applyFilterAsync — one call for every worksheet that has it.

@@ -107,7 +107,7 @@ export default function DataAgentChat() {
   }, []);
 
   // Click (or tap) anywhere outside the panel collapses it, and so does Escape. Not while a dialog opened from the
-  // panel is up (Share, Subscribe, Contact Merkle) or for clicks inside one, or inside the "i" popover: those sit
+  // panel is up (Share, Subscribe, Contact ALPA) or for clicks inside one, or inside the "i" popover: those sit
   // outside the panel in the DOM but belong to it.
   useEffect(() => {
     if (!open) return;

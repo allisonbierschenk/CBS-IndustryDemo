@@ -1,5 +1,5 @@
 {
-  "_readme": "Customer (tenant) profiles. Qualitative context only — no metric values live here; all KPIs and charts come from the embedded Tableau dashboards. 'features' drive server-side entitlements ('transportation' = Vantage's Transportation Optimization & Savings page); tier 'premium' grants 'benchmarks'. 'dataValue' is the engagement name as it appears in the Tableau data when it differs from the display name. 'clientNames' (optional) lists every [Client Name] a consolidated/portfolio tenant spans; each engagement's 'serviceLine' mirrors [Service Line] in the data. 'accountManager' is the (fictional) Merkle contact shown in Contact Merkle; messages are addressed to them. Merkle demo: only the 'crestline' tenant is shown (see users.json 'hidden'); its engagements are the Merkle-managed services and feature 'aiUsage' unlocks the AI usage & spend page.",
+  "_readme": "Customer (tenant) profiles. Qualitative context only — no metric values live here; all KPIs and charts come from the embedded Tableau dashboards. 'features' drive server-side entitlements ('transportation' = Vantage's Transportation Optimization & Savings page); tier 'premium' grants 'benchmarks'. 'dataValue' is the engagement name as it appears in the Tableau data when it differs from the display name. 'clientNames' (optional) lists every [Client Name] a consolidated/portfolio tenant spans; each engagement's 'serviceLine' mirrors [Service Line] in the data. 'accountManager' is the (fictional) ALPA contact shown in Contact ALPA; messages are addressed to them. ALPA demo: only the 'crestline' tenant is shown (see users.json 'hidden'); its engagements are the ALPA-managed services and feature 'aiUsage' unlocks the AI usage & spend page.",
   "tenants": [
     {
       "id": "northstar",
@@ -45,7 +45,7 @@
       "accountManager": {
         "name": "Jamie Rivera",
         "title": "Account Manager",
-        "email": "jamie.rivera@merkle.com"
+        "email": "jamie.rivera@alpa.org"
       }
     },
     {
@@ -114,20 +114,20 @@
         }
       ],
       "presenterNotes": {
-        "story": "A Merkle-managed retailer heading into the holiday peak. Availability is above SLA and spend is on budget, but the capacity forecast shows Hybrid Cloud Compute peaking at ~94% on Dec 21 — 10 more virtual servers keep it under the 75% headroom target. Secondary: AI token spend is 26% over budget in November, driven by Customer Service Copilot on Claude Sonnet.",
+        "story": "A ALPA-managed retailer heading into the holiday peak. Availability is above SLA and spend is on budget, but the capacity forecast shows Hybrid Cloud Compute peaking at ~94% on Dec 21 — 10 more virtual servers keep it under the 75% headroom target. Secondary: AI token spend is 26% over budget in November, driven by Customer Service Copilot on Claude Sonnet.",
         "scenes": [
           "Home briefing: what's happening (availability, capacity, mainframe, spend), what needs attention (holiday capacity, AI spend), what you can do next.",
-          "Holiday capacity: explore in Pulse or the dashboard, ask the assistant, or request 10 virtual servers from the Merkle team (Slack / Teams).",
+          "Holiday capacity: explore in Pulse or the dashboard, ask the assistant, or request 10 virtual servers from the ALPA team (Slack / Teams).",
           "AI usage & spend: MuleSoft connectors collect each provider's usage daily; Tableau turns the snapshots into history, provider comparisons, budget tracking and the apps driving the increase."
         ],
-        "message": "Proactive, shared visibility into the environment Merkle runs for you — and one click to act on it."
+        "message": "Proactive, shared visibility into the environment ALPA runs for you — and one click to act on it."
       },
       "accountManager": {
         "name": "Taylor Brooks",
-        "title": "Merkle Client Partner",
-        "email": "taylor.brooks@merkle.com"
+        "title": "ALPA Client Partner",
+        "email": "taylor.brooks@alpa.org"
       },
-      "provider": "Merkle"
+      "provider": "ALPA"
     },
     {
       "id": "meridian",
@@ -165,14 +165,14 @@
         "story": "Proactive risk visibility. ERP Implementation is over budget and behind schedule — Engagement Health has fallen to ~26% and on-time milestones are slipping.",
         "scenes": [
           "Scene 5 — Engagement Health by Initiative: ERP Implementation is the clear outlier. Show On-Time Milestone Rate and Hours Delivered vs. Plan (over plan = over budget).",
-          "Explain how the client can raise this with Merkle before it undermines expected outcomes."
+          "Explain how the client can raise this with ALPA before it undermines expected outcomes."
         ],
         "message": "Help clients identify issues before they undermine expected business outcomes."
       },
       "accountManager": {
         "name": "Casey Nguyen",
         "title": "Account Manager",
-        "email": "casey.nguyen@merkle.com"
+        "email": "casey.nguyen@alpa.org"
       }
     },
     {
@@ -219,7 +219,7 @@
         }
       ],
       "presenterNotes": {
-        "story": "Merkle's strongest-performing client — every engagement is improving. Supply Chain Optimization shows up in the transportation data as falling freight cost and rising realized savings.",
+        "story": "ALPA's strongest-performing client — every engagement is improving. Supply Chain Optimization shows up in the transportation data as falling freight cost and rising realized savings.",
         "scenes": [
           "Value Intelligence: every engagement trending up; Value-to-Investment well above 1x across the portfolio.",
           "Select Supply Chain Optimization in the dashboard → 'Explore Transportation Optimization & Savings' (or the yellow engagement card).",
@@ -231,7 +231,7 @@
       "accountManager": {
         "name": "Riley Thompson",
         "title": "Account Manager",
-        "email": "riley.thompson@merkle.com"
+        "email": "riley.thompson@alpa.org"
       }
     },
     {
@@ -267,7 +267,7 @@
         }
       ],
       "presenterNotes": {
-        "story": "Merkle's newest client — about four months of history. Strong early momentum, but not enough history for long-term value realization or year-over-year comparisons.",
+        "story": "ALPA's newest client — about four months of history. Strong early momentum, but not enough history for long-term value realization or year-over-year comparisons.",
         "scenes": [
           "Point out the early-relationship banner: comparisons only appear where history exists — nothing is invented.",
           "Focus on milestones, on-time delivery and the developing value trend."
@@ -277,7 +277,7 @@
       "accountManager": {
         "name": "Avery Collins",
         "title": "Account Manager",
-        "email": "avery.collins@merkle.com"
+        "email": "avery.collins@alpa.org"
       }
     },
     {
@@ -358,7 +358,7 @@
       "accountManager": {
         "name": "Drew Patterson",
         "title": "Account Manager",
-        "email": "drew.patterson@merkle.com"
+        "email": "drew.patterson@alpa.org"
       }
     }
   ]

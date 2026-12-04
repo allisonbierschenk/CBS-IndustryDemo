@@ -1,6 +1,6 @@
 // Industry Performance Benchmarks status card.
 //  • Premium: points to the benchmarks panel inside the Value Intelligence dashboard.
-//  • Standard: explains what's included with Premium and opens a pre-filled request to the Merkle team.
+//  • Standard: explains what's included with Premium and opens a pre-filled request to the ALPA team.
 import { Link } from 'react-router-dom';
 import { useContact } from '../context/ContactContext.jsx';
 import Icon from './Icon.jsx';
@@ -11,7 +11,7 @@ export default function PremiumPanel({ me }) {
   const contact = useContact();
   const premium = me.entitlements.includes('benchmarks');
   const t = me.tenant;
-  const peers = `peer group of Merkle-managed ${t.industry.toLowerCase()} environments`;
+  const peers = `peer group of ALPA-managed ${t.industry.toLowerCase()} environments`;
 
   return (
     <div className={`bench-card${premium ? ' is-premium' : ''}`}>

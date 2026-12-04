@@ -103,7 +103,7 @@ export default function ValueIntelligence() {
               Industry <b>{t.industry}</b>
             </span>
             <span className="fact-pill">
-              Merkle customer since <b>{formatMonth(t.clientSince)}</b>
+              ALPA customer since <b>{formatMonth(t.clientSince)}</b>
             </span>
             <span className="fact-pill">
               Managed services <b>{t.engagements.length}</b>
@@ -140,7 +140,7 @@ export default function ValueIntelligence() {
           <Icon name="calendar" />
           <div>
             <b>Early-stage relationship · {me.relationship.monthsOfHistory} months of history</b>
-            Merkle began managing your services in {formatMonth(t.clientSince)}. Prior-period comparisons appear only where a comparable period
+            ALPA began managing your services in {formatMonth(t.clientSince)}. Prior-period comparisons appear only where a comparable period
             exists; long-term value realization will become clearer as programs mature.
           </div>
         </div>
@@ -191,7 +191,7 @@ export default function ValueIntelligence() {
       <section className="section" id="engagements" aria-labelledby="eng-title">
         <div className="section-head">
           <div>
-            <h2 className="section-title" id="eng-title">Services Merkle manages for you</h2>
+            <h2 className="section-title" id="eng-title">Services ALPA manages for you</h2>
             <p className="muted">Select a service to see it on your dashboard.</p>
           </div>
         </div>

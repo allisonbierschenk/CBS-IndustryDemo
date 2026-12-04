@@ -115,7 +115,7 @@ export default function SlackSetupGuide() {
                 <b>&ldquo;Sign out of Slack first&rdquo;</b> means that window was already signed in to Slack as someone else. Open a fresh Guest window and start again.
               </li>
               <li>
-                <b>Messages look wrong (from Merkle Client Portal)?</b> That person&apos;s connection has lapsed. Connect Slack again for them.
+                <b>Messages look wrong (from ALPA Client Portal)?</b> That person&apos;s connection has lapsed. Connect Slack again for them.
               </li>
               <li>
                 <b>Disconnect</b> anyone from the account menu → Slack connected · Disconnect.

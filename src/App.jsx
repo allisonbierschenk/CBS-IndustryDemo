@@ -29,7 +29,7 @@ export default function App() {
   if (status === 'loading') {
     return (
       <div className="boot">
-        <img src="/img/merkle-mark.svg" alt="Loading" width="44" height="44" />
+        <img src="/img/alpa-logo.png" alt="Loading" width="44" height="44" />
       </div>
     );
   }

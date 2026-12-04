@@ -45,7 +45,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     res.json({ ok: true });
   });
   app.get('/api/activity', requireUser, (req, res) => {
-    if (!(req.user.roles || []).includes('activity')) return res.status(403).json({ error: 'Activity log is available to Merkle administrators only.' });
+    if (!(req.user.roles || []).includes('activity')) return res.status(403).json({ error: 'Activity log is available to ALPA administrators only.' });
     res.json({ entries: activity.list({ type: req.query.type || undefined, client: req.query.client || undefined, limit: 300 }) });
   });
   function sanitize(d) {
@@ -408,7 +408,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
 
   // Workbooks the user published themselves (Build your own → Publish, or Customize → Save As), in any
   // project: REST GET /users/{id}/workbooks?ownedBy=true, then each workbook's views. Tableau's own
-  // permissions decide what's returned; failures here never break the Merkle library.
+  // permissions decide what's returned; failures here never break the ALPA library.
   async function ownWorkbookViews(user) {
     try {
       const me = await pulse.me(user);
@@ -464,7 +464,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
   });
 
   // Delete reports the user published themselves (REST DELETE /workbooks/{id}, scope tableau:workbooks:delete).
-  // Only workbooks the user owns are deletable — Merkle templates never are — and Tableau checks permissions too.
+  // Only workbooks the user owns are deletable — ALPA templates never are — and Tableau checks permissions too.
   // Bulk delete: { ids: [workbookId…] }. One ownership lookup, then each DELETE /workbooks/{id}.
   // Returns per-workbook results so the page can keep (and report) any Tableau refused.
   app.post('/api/library/workbooks/delete', requireUser, async (req, res) => {
@@ -720,7 +720,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
         '/pulse/definitions',
         {
           name: `${label} · ${req.tenant.clientName}`,
-          description: `${req.user.name}'s goal metric, created in the Merkle client portal.`,
+          description: `${req.user.name}'s goal metric, created in the ALPA client portal.`,
           specification: {
             datasource: { id: cat.luid },
             basic_specification: { measure: { field: m.fieldName, aggregation: `AGGREGATION_${m.aggregation}` }, time_dimension: { field: cat.timeFieldName }, filters },
@@ -886,7 +886,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
   // even though Pulse still has it. Re-adopt from Pulse every followed metric whose definition this portal created
   // for this user — the description we write on create, the " · <client>" name suffix, and the user as its last
   // editor — so it's listed, and can be deleted / reset, after signing out and back in.
-  const PORTAL_MARK = 'created in the Merkle client portal.';
+  const PORTAL_MARK = 'created in the ALPA client portal.';
   async function syncOwnFromPulse(user, tenant) {
     const ctx = await pulse.metricContext(user, agentScope(tenant));
     const me = await pulse.me(user);
@@ -933,7 +933,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
   });
   // ── Owner reset: delete every demo-created Pulse metric across all portal users ──
   // Scans what each portal user follows (as that user), and picks the definitions made for the demo:
-  //   • portal-made goal metrics (description ends "created in the Merkle client portal."), or
+  //   • portal-made goal metrics (description ends "created in the ALPA client portal."), or
   //   • per-client metrics made by hand in Tableau — the definition is filtered to [Client Name].
   // Shared / unscoped metrics (the core Value Intelligence set, Transportation, Data 360) are never touched.
   // GET = dry run (what would be deleted); POST = delete. Owner only: users.json roles ["activity"].
@@ -1057,7 +1057,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const me = await pulse.me(req.user);
       const subs = await pulse.request(req.user, 'GET', `/pulse/subscriptions?user_id=${me.userId}&metric_id=${encodeURIComponent(req.params.metricId)}`);
       const mine = (subs.subscriptions || []).find((s) => s.follower?.user_id === me.userId);
-      if (!mine) return res.status(409).json({ error: 'You follow this metric through a group — ask your Merkle team to change group follows.' });
+      if (!mine) return res.status(409).json({ error: 'You follow this metric through a group — ask your ALPA team to change group follows.' });
       await pulse.request(req.user, 'DELETE', `/pulse/subscriptions/${mine.id}`);
       pulse.resetContext(req.user);
       attentionCache.delete(attentionKey(req.user));
@@ -1086,7 +1086,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const month = { fieldCaption: 'Date', function: 'TRUNC_MONTH', fieldAlias: 'Month' };
       const avg = (f, alias) => ({ fieldCaption: f, function: 'AVG', fieldAlias: alias });
       const [byEngagement, kpis, vertical] = await Promise.all([
-        // Merkle: one row per managed service (shown as the "engagements" on the page), sized by spend.
+        // ALPA: one row per managed service (shown as the "engagements" on the page), sized by spend.
         q([{ fieldCaption: 'Service', fieldAlias: 'Engagement' }, month, avg('Benchmark Percentile', 'Percentile'), avg('Benchmark Target', 'Target'), { fieldCaption: 'Spend', function: 'SUM', fieldAlias: 'Value' }]),
         q([month, avg('Availability', 'VRR'), avg('Availability Target', 'VRR Target'), avg('Service Health', 'Health'), avg('Service Health Target', 'Health Target'), avg('Batch On-Time Rate', 'Cycle'), avg('Capacity Threshold', 'Cycle Target'), avg('Benchmark Percentile', 'Percentile')]),
         q([{ fieldCaption: 'Industry Vertical', fieldAlias: 'Vertical' }])
@@ -1207,11 +1207,11 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     }
   });
 
-  // ── Customize a template: open an existing Merkle dashboard in embedded web authoring ──
+  // ── Customize a template: open an existing ALPA dashboard in embedded web authoring ──
   // <tableau-authoring-viz> takes the view URL with /authoring/ instead of /views/ (same as the embedding playbook's
   // Edit Viz). Premium only (same entitlement as Build your own). The token carries the user's attributes, so
   // row-level security applies while editing. Saving uses "Save As" into a project the user can publish to,
-  // so the Merkle template itself is never overwritten.
+  // so the ALPA template itself is never overwritten.
   const templateUrl = async (req, key) => {
     if (key.startsWith('library:')) {
       const view = (await libraryFor(req.user, req.tenant)).find((v) => v.id === key.slice(8));

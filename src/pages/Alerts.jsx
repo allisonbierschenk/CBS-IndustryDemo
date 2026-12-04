@@ -139,7 +139,7 @@ export default function Alerts() {
                     {m.detail && <span className="metric-detail"> · {m.detail}</span>}
                   </b>
                   <span>
-                    {m.following ? (m.via === 'group' ? 'Following · set by your Merkle team' : 'Following') : 'Not following'}
+                    {m.following ? (m.via === 'group' ? 'Following · set by your ALPA team' : 'Following') : 'Not following'}
                     {m.goal && <span className="goal-chip">🎯 {m.goal.name}: {m.goal.display}</span>}
                   </span>
                 </div>
