@@ -39,4 +39,19 @@ for key in (sys.argv[1:] or BRANDS):
     open(f'/tmp/dataapp/out/{key}/descriptor.json', 'w').write(json.dumps(desc))
     open(os.path.join(ws, 'Resources/.agents/spec.md'), 'w').write(f"# {b['name']}\n\nThe AI Usage & Spend page of the {b['kicker'].split(' ·')[0]} client portal as one data app: headline (spend vs budget for the last complete month), clickable Provider / {b['group']} filters, KPIs, monthly spend vs budget by provider, latest MuleSoft daily snapshot, what's driving the change by application, spend by model, provider comparison, spend by {b['group'].lower()}, cost per 1M tokens. Every chart is also a filter (click a bar/row).\n\nData: published data source '{b['caption']}' queried live with queryAsync as the viewer, so row-level security applies. Months use '{b['date']}' (the same shifted month the Pulse metrics and the portal use); the current partial month is excluded.\n\nBuilt by /tmp/dataapp/build.py from one shared app.js; only the CFG block (data source, theme, provider colors) differs per demo.\n")
     subprocess.run(['python3', f'{SKILL}/wire_datasource.py', os.path.join(ws, 'AI Usage and Spend App.twb'), f'/tmp/dataapp/out/{key}/descriptor.json'], check=True)
+    # Wrap the app's worksheet in a full-size dashboard: Tableau Agent (Analytics Assistant) is only
+    # available on dashboards (isAnalyticsAssistantAvailableAsync() is false on a lone worksheet).
+    twb = os.path.join(ws, 'AI Usage and Spend App.twb')
+    x = open(twb).read()
+    SHEET, DASH, W, H = 'AI Usage and Spend App', 'AI Usage and Spend', 1366, 1150
+    dash = (f"<dashboards><dashboard name='{DASH}'><style /><size maxheight='{H}' maxwidth='{W}' minheight='{H}' minwidth='{W}' sizing-mode='fixed' />"
+            f"<zones><zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>"
+            f"<zone h='100000' id='2' name='{SHEET}' w='100000' x='0' y='0' show-title='false' />"
+            f"<zone-style><format attr='margin' value='0' /></zone-style></zone></zones>"
+            f"<simple-id uuid='{{6B1E2A30-4C5D-4E6F-8A9B-0C1D2E3F4A5B}}' /></dashboard></dashboards>")
+    assert x.count('</worksheets>') == 1 and '<dashboards' not in x
+    x = x.replace('</worksheets>', '</worksheets>' + dash, 1)
+    x = x.replace(f"<window class='worksheet' maximized='true' name='{SHEET}'>", f"<window class='worksheet' hidden='true' name='{SHEET}'>", 1)
+    x = x.replace('</windows>', f"<window class='dashboard' maximized='true' name='{DASH}'><viewpoints><viewpoint name='{SHEET}' /></viewpoints><active id='-1' /><simple-id uuid='{{7C2F3B41-5D6E-4F70-9BAC-1D2E3F4A5B6C}}' /></window></windows>", 1)
+    open(twb, 'w').write(x)
     subprocess.run(['python3', f'{SKILL}/package_twbx.py', ws, f'/tmp/dataapp/out/{key}/{key}.twbx'], check=True)
