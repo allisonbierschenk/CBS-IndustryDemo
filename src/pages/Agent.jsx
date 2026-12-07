@@ -11,6 +11,7 @@ import InfoTip from '../components/InfoTip.jsx';
 import PulseAiNote from '../components/PulseAiNote.jsx';
 import PulseMarkup, { direction } from '../components/PulseMarkup.jsx';
 import TrendChart from '../components/TrendChart.jsx';
+import { AiLock } from '../components/BenchmarkLock.jsx';
 import SlackConversationDialog from '../components/SlackConversationDialog.jsx';
 
 const plain = (s) => String(s || '').replace(/<[^>]+>/g, '');
@@ -108,7 +109,41 @@ function Answer({ msg }) {
   );
 }
 
+// The Pulse Agent is part of Premium. Standard clients see the page with an upgrade card; the server refuses
+// /api/agent/context for them as well. Upgrading reloads the session, so the live agent replaces the lock in place.
 export default function Agent() {
+  const { me } = useSession();
+  return me.entitlements.includes('ai') ? <AgentChat /> : <LockedAgent me={me} />;
+}
+
+function LockedAgent({ me }) {
+  return (
+    <div className="container">
+      <Crumbs items={[{ label: 'Home', to: '/' }, { label: 'Pulse Agent' }]} />
+      <div className="page-head">
+        <div>
+          <div className="kicker">★ Premium</div>
+          <div className="title-row">
+            <h1>Pulse Agent</h1>
+            <InfoTip kind="agent" label="About the Pulse Agent" />
+          </div>
+          <p className="lead">Ask about the services ALPA runs for {me.tenant.shortName} in plain language: capacity, availability, mainframe, spend and AI usage. Answers come from your own Tableau Pulse metrics.</p>
+          <PulseAiNote />
+        </div>
+      </div>
+      <div className="bm-panel bm-locked">
+        <div className="agent-locked-art" aria-hidden="true">
+          {['Why is Hybrid Cloud Compute utilization rising?', 'Are we on track for availability this month?', 'What is driving our AI token spend?'].map((q) => (
+            <div key={q} className="agent-locked-q">{q}</div>
+          ))}
+        </div>
+        <AiLock title="Unlock the Pulse Agent" />
+      </div>
+    </div>
+  );
+}
+
+function AgentChat() {
   const { me } = useSession();
   const [prep, setPrep] = useState({ loading: true });
   const [messages, setMessages] = useState([]);

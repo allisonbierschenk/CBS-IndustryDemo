@@ -29,6 +29,7 @@ export default function TopBar() {
         <NavLink to="/agent">
           <Icon name="agent" className="nav-ic" />
           Pulse Agent
+          {!me.entitlements.includes('ai') && <Icon name="lock" className="lock" />}
         </NavLink>
         <Link to="/dashboards" aria-current={onDashboards ? 'page' : undefined}>
           Infrastructure

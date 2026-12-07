@@ -25,8 +25,8 @@ export default function PremiumPanel({ me }) {
         </div>
         <p>
           {premium
-            ? `Premium includes Peer Infrastructure Benchmarks (vs an anonymized ${peers}), AI usage & spend tracking, your own Pulse metrics with goals, and build-your-own reports.`
-            : `Premium adds Peer Infrastructure Benchmarks — how you compare with an anonymized ${peers} — your own metrics with goals, and build-your-own reports. They aren't part of your Standard subscription.`}
+            ? `Premium includes Peer Infrastructure Benchmarks (vs an anonymized ${peers}), conversational AI (Pulse Agent, Data Agent and Tableau Agent), your own Pulse metrics with goals, and build-your-own reports.`
+            : `Premium adds Peer Infrastructure Benchmarks — how you compare with an anonymized ${peers} — conversational AI (Pulse Agent, Data Agent and Tableau Agent), your own metrics with goals, and build-your-own reports. They aren't part of your Standard subscription.`}
         </p>
       </div>
       {premium ? (

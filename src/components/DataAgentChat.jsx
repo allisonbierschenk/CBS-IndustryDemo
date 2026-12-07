@@ -11,6 +11,7 @@ import InfoTip from './InfoTip.jsx';
 import { SubscribeDialog } from './SubscribeButton.jsx';
 import { useContact } from '../context/ContactContext.jsx';
 import PulseMarkup from './PulseMarkup.jsx';
+import { AiLock } from './BenchmarkLock.jsx';
 
 const GROUP_LABEL = { data: 'Data', agents: 'Agent', workflows: 'Workflow' };
 const VIEW_PATH = { valueIntelligence: '/dashboards', aiUsage: '/ai-usage', transportation: '/transportation' };
@@ -82,14 +83,16 @@ export default function DataAgentChat() {
   const panelRef = useRef(null);
   const fabRef = useRef(null);
   const inputRef = useRef(null);
+  // Premium feature: Standard clients still see the bubble, but it opens an upgrade card instead of the chat.
+  const locked = !me.entitlements.includes('ai');
 
   useEffect(() => {
-    if (!open || prep) return;
+    if (!open || prep || locked) return;
     setPrep({ loading: true });
     api('/api/mcp/context')
       .then((d) => setPrep({ loading: false, ...d }))
       .catch((e) => setPrep({ loading: false, error: e.message }));
-  }, [open, prep]);
+  }, [open, prep, locked]);
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
@@ -185,7 +188,24 @@ export default function DataAgentChat() {
         <Icon name={open ? 'close' : 'agent'} size={24} />
       </button>
 
-      {open && (
+      {open && locked && (
+        <section ref={panelRef} className="mcp-panel mcp-locked" aria-label="Data Agent">
+          <header className="mcp-panel-head">
+            <div>
+              <div className="title-row mcp-title">
+                <b>Data Agent</b>
+                <span className="mcp-tag">Premium</span>
+              </div>
+              <div className="muted">Ask anything about {me.tenant.shortName}&apos;s data</div>
+            </div>
+          </header>
+          <div className="mcp-lock-body">
+            <AiLock title="Unlock the Data Agent" text={`Ask anything about ${me.tenant.shortName}'s services and get answers straight from your governed Tableau data. Your security applies to every query.`} />
+          </div>
+        </section>
+      )}
+
+      {open && !locked && (
         <section ref={panelRef} className="mcp-panel" aria-label="Data Agent">
           <header className="mcp-panel-head">
             <div>

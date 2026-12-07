@@ -246,6 +246,14 @@ app.post('/api/upgrade', requireUser, (req, res) => {
   res.json({ ok: true });
 });
 
+// Conversational AI (Pulse Agent page, Data Agent chat) is part of Premium. /api/agent/chat stays open to
+// Standard because "Explain with Pulse" on a dashboard selection (a Standard feature) asks through it too.
+const AI_LOCKED = 'Conversational AI is part of Premium. Upgrade to ask your data questions.';
+function requireAi(req, res, next) {
+  if (store.entitlementsFor(req.tenant).has('ai')) return next();
+  res.status(403).json({ error: AI_LOCKED, locked: true });
+}
+
 // ── Customer context ────────────────────────────────────────────────────────
 // "Who's signed in?" — answers 200 either way so a signed-out check doesn't log a red 401 in the console.
 app.get('/api/me', (req, res) => {
@@ -331,7 +339,7 @@ function orderMetrics(ctx) {
   return [...ctx].sort((a, b) => rank(a.item.metadata.name) - rank(b.item.metadata.name) || a.item.metadata.name.localeCompare(b.item.metadata.name));
 }
 
-app.get('/api/agent/context', requireUser, async (req, res) => {
+app.get('/api/agent/context', requireUser, requireAi, async (req, res) => {
   try {
     const ctx = orderMetrics(await pulse.metricContext(req.user, agentScope(req.tenant)));
     const metrics = ctx.map(({ source, item }) => ({ name: item.metadata.name, metricId: item.metadata.metric_id, source }));
@@ -567,7 +575,7 @@ setInterval(() => {
   for (const [id, c] of mcpConversations) if (Date.now() - c.at > CONVERSATION_TTL_MS) mcpConversations.delete(id);
 }, 5 * 60 * 1000).unref();
 
-app.get('/api/mcp/context', requireUser, async (req, res) => {
+app.get('/api/mcp/context', requireUser, requireAi, async (req, res) => {
   if (!mcpAgent.configured()) return res.json({ configured: false });
   try {
     const datasources = await mcpDatasources(req.user, req.tenant);
@@ -593,7 +601,7 @@ app.get('/api/mcp/context', requireUser, async (req, res) => {
   }
 });
 
-app.post('/api/mcp/chat', requireUser, async (req, res) => {
+app.post('/api/mcp/chat', requireUser, requireAi, async (req, res) => {
   const question = String(req.body?.question || '').trim().slice(0, 1000);
   if (!question) return res.status(400).json({ error: 'Please enter a question.' });
   const found = mcpConversations.get(String(req.body?.conversationId || ''));

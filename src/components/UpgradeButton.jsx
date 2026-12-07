@@ -12,6 +12,7 @@ import Icon from './Icon.jsx';
 
 // What Premium adds, framed as the value to the client.
 const included = (t) => [
+  ['agent', 'Ask your data anything', 'Conversational AI: the Pulse Agent, the Data Agent and Tableau Agent answer plain-language questions from your governed data, with your security applied.'],
   ['star', 'Know where you stand', `Your percentile against anonymized ${t.industry.toLowerCase()} peers — for every managed service, and how it’s trending.`],
   ['target', 'Know where to invest next', 'See which services are furthest from the top quartile, so effort goes where it pays off most.'],
   ['target', 'Set your own goals', 'Create your own metrics with a target — we track your progress and flag when you’re off track.'],
@@ -31,6 +32,9 @@ export function UpgradeProvider({ children }) {
     </UpgradeContext.Provider>
   );
 }
+
+/** Open the upgrade dialog from anywhere inside the layout: useUpgrade()('upgrade' | 'learn'). */
+export const useUpgrade = () => useContext(UpgradeContext);
 
 // intent: 'upgrade' (checkout) or 'learn' ("What's included") — same dialog, different heading.
 export default function UpgradeButton({ className = 'btn btn-lime btn-sm', label = 'Upgrade', intent = 'upgrade' }) {
@@ -85,8 +89,8 @@ function UpgradeDialog({ intent, onClose }) {
               <div className="notice info" style={{ marginTop: 0 }}>
                 <Icon name="check" />
                 <div>
-                  <b>Industry Benchmarks unlocked</b>
-                  The benchmarks tile on your dashboard is now live, and the Industry Benchmarks page is open to you.
+                  <b>Premium unlocked</b>
+                  Peer Benchmarks are live on your dashboard, and the Pulse Agent, Data Agent and Tableau Agent are ready for your questions. You can now set your own goals too.
                 </div>
               </div>
               <div className="modal-actions">
@@ -107,7 +111,7 @@ function UpgradeDialog({ intent, onClose }) {
             </>
           ) : (
             <>
-              <p className="upgrade-pitch">You see how your environment is running. Premium shows how it compares with peers — and where to go next.</p>
+              <p className="upgrade-pitch">You see how your environment is running. Premium adds AI you can ask questions, shows how you compare with peers, and helps you decide where to go next.</p>
               <ul className="upgrade-list">
                 {included(me.tenant).map(([icon, t, d]) => (
                   <li key={t}>

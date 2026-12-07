@@ -3,9 +3,26 @@
 // if Tableau refuses, its error is shown. isAnalyticsAssistantAvailableAsync() is logged for diagnosis only.
 import { useEffect } from 'react';
 import { useToast } from '../context/ToastContext.jsx';
+import { useSession } from '../context/SessionContext.jsx';
+import { useUpgrade } from './UpgradeButton.jsx';
 import Icon from './Icon.jsx';
 
+// Premium feature: Standard clients see the button locked, and clicking it opens the upgrade dialog.
 export default function AnalyticsAssistantButton({ viz }) {
+  const { me } = useSession();
+  const openUpgrade = useUpgrade();
+  if (!me.entitlements.includes('ai')) {
+    return (
+      <button className="btn btn-ghost btn-sm" onClick={() => openUpgrade('upgrade')} title="Tableau Agent is part of Premium">
+        <Icon name="lock" />
+        Ask Tableau Agent
+      </button>
+    );
+  }
+  return <LiveAssistantButton viz={viz} />;
+}
+
+function LiveAssistantButton({ viz }) {
   const toast = useToast();
 
   useEffect(() => {
