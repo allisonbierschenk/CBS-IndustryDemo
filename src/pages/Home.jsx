@@ -1,6 +1,7 @@
 // Home — a personalized ALPA briefing: what's happening, what needs attention, what you can do next.
 // Every number is queried live from Tableau as the signed-in user (GET /api/briefing → VizQL Data Service),
-// so row-level security applies. "Needs attention" below it is the Tableau Pulse brief over the metrics they follow.
+// so row-level security applies. "What needs attention" lists the briefing's stories, then the other metrics the
+// Tableau Pulse brief flags (the ones a story already covers are left out), in one severity colour scheme.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, track } from '../lib/api.js';
@@ -20,6 +21,8 @@ const money = (v) => (v == null ? '—' : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toF
 const fmtKpi = (k) => (k.format === 'percent3' ? pct(k.value, 3) : k.format === 'percent1' ? pct(k.value, 1) : k.format === 'mips' ? `${Math.round(k.value).toLocaleString()}` : String(k.value));
 const longDate = (iso) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '');
 const monthLong = (m) => (m ? new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }) : '');
+// Pulse metrics a briefing story already covers — left out of the Pulse rows under the stories so nothing shows twice.
+const AI_SPEND_METRIC = 'AI Token Spend';
 const askAgent = (question) => window.dispatchEvent(new CustomEvent('data-agent:ask', { detail: { question } }));
 
 export default function Home() {
@@ -129,12 +132,13 @@ export default function Home() {
         <h2 id="attn">What needs attention</h2>
         <div style={{ display: 'grid', gap: 14, marginTop: 12 }}>
           {cap && cap.additional > 0 && (
-            <article className="story">
+            <article className="story is-negative">
               <div className="story-head">
                 <div>
                   <span className="story-tag">
                     <Icon name="calendar" size={14} /> Holiday capacity · forecast
                   </span>
+                  <span className="att-status">At risk</span>
                   <h3>
                     {cap.service} needs {cap.additional} more virtual servers before {longDate(cap.peakDate)}
                   </h3>
@@ -193,12 +197,13 @@ export default function Home() {
           )}
 
           {ai && ai.ratio > 1 && (
-            <article className="story is-secondary">
+            <article className="story is-negative">
               <div className="story-head">
                 <div>
                   <span className="story-tag">
-                    <Icon name="bolt" size={14} /> AI usage &amp; spend alert
+                    <Icon name="bolt" size={14} /> AI usage &amp; spend
                   </span>
+                  <span className="att-status">Over budget</span>
                   <h3>
                     AI token spend was {pct(ai.ratio - 1, 0)} over budget in {monthLong(ai.month)}
                   </h3>
@@ -239,6 +244,10 @@ export default function Home() {
               <span />
             </div>
           )}
+          <AttentionPanel
+            embedded
+            exclude={(name) => (cap?.additional > 0 && name.toLowerCase().includes(cap.service.toLowerCase())) || (ai?.ratio > 1 && name === AI_SPEND_METRIC)}
+          />
         </div>
       </section>
 
@@ -279,9 +288,6 @@ export default function Home() {
         </div>
       </section>
 
-      <div className="brief-section">
-        <AttentionPanel />
-      </div>
       {share && <SlackDialog selection={share.selection} what={share.what} title={share.title} onClose={() => setShare(null)} />}
     </div>
   );

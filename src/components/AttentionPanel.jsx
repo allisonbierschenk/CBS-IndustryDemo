@@ -9,7 +9,10 @@ import InfoTip from './InfoTip.jsx';
 import PulseMarkup from './PulseMarkup.jsx';
 import ShareAttentionDialog from './ShareAttentionDialog.jsx';
 
-export default function AttentionPanel() {
+// embedded: rendered inside Home's "What needs attention" section, under the briefing's own stories — no card or
+// heading of its own, the Pulse rows first. exclude(name) hides metrics a story above already covers (the
+// Share dialog still gets every metric).
+export default function AttentionPanel({ embedded = false, exclude = () => false }) {
   const contact = useContact();
   const [state, setState] = useState({ loading: true });
   const [expanded, setExpanded] = useState(false);
@@ -48,12 +51,24 @@ export default function AttentionPanel() {
     load();
   }, [load]);
 
+  const rows = (state.metrics || []).filter((m) => !exclude(m.name));
+  const summary = state.content && (
+    <>
+      <div className={`attention-body${expanded ? '' : ' is-clamped'}`}>
+        <PulseMarkup text={state.content} />
+      </div>
+      <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={() => setExpanded((x) => !x)} aria-expanded={expanded}>
+        {expanded ? 'Show less' : embedded ? 'Read Pulse’s full summary' : 'Read the full summary'}
+      </button>
+    </>
+  );
+  const Wrap = embedded ? 'div' : 'section';
   return (
-    <section className="attention" aria-labelledby="att-title">
+    <Wrap className={embedded ? 'attention is-embedded' : 'attention'} aria-labelledby="att-title">
       <div className="attention-head">
         <div>
           <div className="kicker">From your Tableau Pulse metrics</div>
-          <h2 id="att-title">Pulse: needs attention</h2>
+          {embedded ? <h3 id="att-title">Also flagged by Tableau Pulse</h3> : <h2 id="att-title">Pulse: needs attention</h2>}
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {state.generatedAt && (
@@ -85,16 +100,11 @@ export default function AttentionPanel() {
       )}
       {state.content && (
         <>
-          <div className={`attention-body${expanded ? '' : ' is-clamped'}`}>
-            <PulseMarkup text={state.content} />
-          </div>
-          <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={() => setExpanded((x) => !x)} aria-expanded={expanded}>
-            {expanded ? 'Show less' : 'Read the full summary'}
-          </button>
-          {(state.metrics?.length > 0 || state.onTrack?.length > 0) && (
+          {!embedded && summary}
+          {(rows.length > 0 || state.onTrack?.length > 0) && (
             <div className="att-actions">
-              <div className="kicker">Take action</div>
-              {state.metrics.slice(0, 5).map((m) => (
+              {!embedded && <div className="kicker">Take action</div>}
+              {rows.slice(0, 5).map((m) => (
                 <ActionRow
                   key={m.metricId}
                   title={m.name}
@@ -127,6 +137,7 @@ export default function AttentionPanel() {
               )}
             </div>
           )}
+          {embedded && summary}
           {state.followups?.length > 0 && (
             <div className="attention-followups">
               {state.followups.map((q) => (
@@ -140,7 +151,7 @@ export default function AttentionPanel() {
         </>
       )}
       {sharing && <ShareAttentionDialog metrics={state.metrics || []} onTrack={state.onTrack || []} onClose={() => setSharing(false)} />}
-    </section>
+    </Wrap>
   );
 }
 
