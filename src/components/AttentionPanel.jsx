@@ -38,9 +38,18 @@ export default function AttentionPanel({ embedded = false, exclude = () => false
       const d = await api(`/api/attention${refresh ? '?refresh=1' : ''}`);
       setState({ loading: Boolean(d.stale), ...d });
       // A stale answer shows instantly; the server is already building a fresh one — swap it in when ready.
+      // A brief can take longer than Heroku's 30 s router limit (H12 → 503), so retry: the server shares the
+      // build already in flight for this user, and returns the cached answer once it has finished.
       if (d.stale) {
-        const fresh = await api('/api/attention?wait=1');
-        setState({ loading: false, ...fresh });
+        for (let attempt = 1; ; attempt++) {
+          try {
+            const fresh = await api('/api/attention?wait=1');
+            setState({ loading: false, ...fresh });
+            break;
+          } catch (e) {
+            if (attempt >= 4) throw e;
+          }
+        }
       }
     } catch (e) {
       setState((s) => ({ ...s, loading: false, error: s.content ? null : e.message }));
