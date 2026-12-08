@@ -128,8 +128,4 @@ function record(entry) {
   return item;
 }
 
-// ALPA wording on every card the portal sends to Teams.
-const { maskDeep } = require('./mask.cjs');
-const masked = (fn) => (...a) => maskDeep(fn(...a));
-
-module.exports = { directoryFor, resolve, conversationCard: masked(conversationCard), selectionCard: masked(selectionCard), attentionCard: masked(attentionCard), toCardMarkdown, record, sent };
+module.exports = { directoryFor, resolve, conversationCard, selectionCard, attentionCard, toCardMarkdown, record, sent };

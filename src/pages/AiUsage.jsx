@@ -1,11 +1,10 @@
-// AI Usage & Spend — the executive "DevBar-style" token tracking story.
-// MuleSoft connectors pull each AI provider's usage API (OpenAI, Anthropic, Google) every day and land one snapshot
-// per provider × model × application in the AI Token Usage published data source. Each snapshot answers
-// "what did we use today?"; Tableau keeps every snapshot, so the same data becomes history: trends, provider
-// comparisons, spend vs budget and the applications or business units driving increases.
+// Retirement Contributions — what the company paid into each pilot's retirement accounts vs what the contract requires.
+// The MuleSoft Payroll Connector pulls the company's payroll contribution files every day and lands one row per
+// fleet × seat × base × contribution type in the 'ALPA - Retirement Contributions' published data source; Tableau
+// keeps every day, so the same data becomes history: trends, the shortfall and who it hits.
 // The page is one Tableau data app (a viz extension that queries the data source live with queryAsync as the
 // viewer, so row-level security applies) — headline, filters, KPIs and every chart. GET /api/ai-usage only
-// pre-fills the "Ask for a spend review" message. Mock data — no live connectors.
+// pre-fills the "Ask the R&I Committee for a review" message. Synthetic data — no live payroll connection.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
@@ -24,7 +23,6 @@ import SelectionActions from '../components/SelectionActions.jsx';
 import SubscribeButton from '../components/SubscribeButton.jsx';
 import ViewsMenu from '../components/ViewsMenu.jsx';
 import TableauViz from '../components/TableauViz.jsx';
-import { mask } from '../lib/mask.js';
 
 const money = (v) => (v == null ? '—' : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e3 ? `$${(v / 1e3).toFixed(1)}K` : `$${Math.round(v).toLocaleString()}`);
 const monthLong = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -49,37 +47,24 @@ export default function AiUsage() {
   const d = state.data;
 
   const m = useMemo(() => {
-    if (!d) return null;
-    const months = [...new Set(d.history.map((r) => r.month))].sort();
-    const byMonth = months.map((mo) => {
-      const rows = d.history.filter((r) => r.month === mo);
-      const o = { month: mo, cost: 0, budget: 0, tokens: 0 };
-      for (const r of rows) {
-        o[r.provider] = r.cost;
-        o.cost += r.cost;
-        o.budget += r.budget || 0;
-        o.tokens += r.tokens;
-      }
-      return o;
-    });
-    const last = byMonth[byMonth.length - 1];
-    const prev = byMonth[byMonth.length - 2];
-    const appsLast = d.apps.filter((r) => r.month === last.month);
-    const appsPrev = new Map(d.apps.filter((r) => r.month === prev?.month).map((r) => [r.application, r.cost]));
-    const apps = appsLast.map((r) => ({ ...r, change: r.cost - (appsPrev.get(r.application) || 0) })).sort((a, b) => b.change - a.change);
-    return { last, prev, apps };
+    const r = d?.summary;
+    return r ? { ...r, types: d.types || [] } : null;
   }, [d]);
 
   const onMarkSelection = useCallback(() => {}, []);
+  const pct = (v, n = 1) => (v == null ? '—' : `${(v * 100).toFixed(n)}%`);
   const review = () =>
     contact(
       'Retirement contributions',
       [
-        `Retirement contributions were ${money(m.last.cost)} in ${monthLong(m.last.month)} against a ${money(m.last.budget)} contribution plan (${Math.round((m.last.cost / m.last.budget) * 100)}%).`,
-        ...m.apps.slice(0, 3).map((a) => `• ${mask(a.application)} (${mask(a.businessUnit)}): ${money(a.cost)}, ${a.change >= 0 ? '+' : ''}${money(a.change)} vs the month before`),
+        `Retirement contributions for ${monthLong(m.month)} were ${money(m.paid)} against the ${money(m.due)} the contract requires — ${money(m.shortfall)} short (${pct(m.ratio)}).`,
+        m.dcRate != null ? `• Employer DC was paid at ${pct(m.dcRate)} of eligible earnings; the contract requires ${pct(m.dcContract, 0)}.` : null,
+        ...m.drivers.map((x) => `• ${x.seat}, ${x.type}: ${money(x.shortfall)} short (${x.change >= 0 ? '+' : ''}${money(x.change)} vs the month before)`),
         '',
-        'Can the Retirement & Insurance Committee review these contributions against the plan?'
-      ].join('\n')
+        'Can the Retirement & Insurance Committee review these contributions with the company?'
+      ]
+        .filter((l) => l !== null)
+        .join('\n')
     );
 
   return (
@@ -93,14 +78,14 @@ export default function AiUsage() {
             <InfoTip kind="aiUsage" label="Where this data comes from" />
           </div>
           <p className="lead">
-            Retirement contributions across the Boeing, Airbus and Embraer fleets — every fleet and seat, contribution type and base —
-            collected daily from payroll through MuleSoft connectors and analyzed in Tableau.
+            What the company paid into your retirement accounts against what the contract requires — by fleet and seat, base and
+            contribution type — collected daily from payroll by the MuleSoft Payroll Connector and analyzed in Tableau.
           </p>
         </div>
-        {m && (
+        {m && m.shortfall > 1 && (
           <button className="btn btn-dark" onClick={review}>
             <Icon name="mail" />
-            Ask ALPA for a spend review
+            Ask the R&amp;I Committee for a review
           </button>
         )}
       </div>
@@ -129,7 +114,7 @@ export default function AiUsage() {
           </div>
         </section>
       )}
-      <SelectionActions viz={viz} title={view?.title || 'Retirement Contributions'} pulseSource="AI usage" />
+      <SelectionActions viz={viz} title={view?.title || 'Retirement Contributions'} pulseSource="Retirement" />
     </div>
   );
 }

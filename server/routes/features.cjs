@@ -664,6 +664,9 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
   // What a client can set a goal on comes from the data source itself (config goals.measures, offered only if
   // the field exists — VizQL Data Service read-metadata), not from existing Pulse content.
   const goalsCfg = cfg.goals || { measures: [] };
+  // The data source's member-group and provision fields (goal metrics are filtered to them).
+  const CLIENT_FIELD = goalsCfg.clientField || 'Client Name';
+  const ENGAGEMENT_FIELD = goalsCfg.engagementField || 'Service';
   const FMT = { PERCENT: 'NUMBER_FORMAT_TYPE_PERCENT', CURRENCY: 'NUMBER_FORMAT_TYPE_CURRENCY', NUMBER: 'NUMBER_FORMAT_TYPE_NUMBER' };
   const unitOf = (m) => (m.format === 'PERCENT' ? 'percent' : m.format === 'CURRENCY' ? 'currency' : 'number');
   async function goalCatalog(user) {
@@ -682,7 +685,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
     if (!ent(req.tenant).has('goals')) return res.status(403).json({ error: 'Creating your own metrics with goals is part of Premium.' });
     try {
       const { measures } = await goalCatalog(req.user);
-      res.json({ definitions: measures.map((m) => ({ id: m.field, name: m.label, source: 'Infrastructure', unit: unitOf(m), upIsGood: !m.downIsGood })) });
+      res.json({ definitions: measures.map((m) => ({ id: m.field, name: m.label, source: 'Contract', unit: unitOf(m), upIsGood: !m.downIsGood })) });
     } catch (e) {
       fail(res, e);
     }
@@ -710,8 +713,8 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       // definition identical to an existing one (HTTP 409 — verified on this site).
       const clients = store.scopeFor(req.user).clients;
       const filters = [
-        { field: 'Client Name', operator: 'OPERATOR_EQUAL', categorical_values: clients.map((c) => ({ string_value: c })) },
-        ...(engagement ? [{ field: 'Service', operator: 'OPERATOR_EQUAL', categorical_values: [{ string_value: engagement }] }] : [])
+        { field: CLIENT_FIELD, operator: 'OPERATOR_EQUAL', categorical_values: clients.map((c) => ({ string_value: c })) },
+        ...(engagement ? [{ field: ENGAGEMENT_FIELD, operator: 'OPERATOR_EQUAL', categorical_values: [{ string_value: engagement }] }] : [])
       ];
       const label = m.percentile ? `${engagement ? `${engagement}` : 'Overall'} Benchmark` : `${m.label}${engagement ? ` · ${engagement}` : ''}`;
       const def = await pulse.request(
@@ -804,11 +807,11 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
           const f = ins?.result?.facts || {};
           const upIsGood = c.item.metric.representation_options?.sentiment_type !== 'SENTIMENT_TYPE_DOWN_IS_GOOD';
           const value = f.target_period_value?.raw ?? null;
-          const filters = scopeFilters(c).filter((x) => x.field !== 'Client Name');
+          const filters = scopeFilters(c).filter((x) => x.field !== CLIENT_FIELD);
           const own = ownEntry(req.user, c.item.metadata.metric_id);
           const defName = c.item.metadata.name;
           const name = own?.label || defName.split(' · ')[0];
-          const percentile = own?.percentile ?? (Boolean(goalsCfg.measures.find((x) => x.field === c.definition?.measureField)?.percentile) || /Benchmark Percentile/i.test(defName));
+          const percentile = own?.percentile ?? (Boolean(goalsCfg.measures.find((x) => x.field === c.definition?.measureField)?.percentile) || /Benchmark Percentile|Peer Contract Percentile/i.test(defName));
           // Shown exactly as stored in Pulse — the card uses Pulse's own value and the goal / threshold as entered.
           const kind = c.goal ? 'goal' : 'threshold';
           const raw = c.goal || c.threshold;
@@ -950,7 +953,7 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
             const r = await pulse.request(u, 'GET', `/pulse/definitions/${m.definition_id}`).catch(() => null);
             const d = r && (r.definition ?? r);
             if (!d?.metadata) continue;
-            const scoped = (d.specification?.basic_specification?.filters || []).some((f) => f.field === 'Client Name');
+            const scoped = (d.specification?.basic_specification?.filters || []).some((f) => f.field === CLIENT_FIELD);
             const portal = String(d.metadata.description || '').endsWith(PORTAL_MARK);
             e = { id: m.definition_id, name: d.metadata.name, reason: portal ? 'portal goal metric' : scoped ? 'client-scoped metric' : null, followers: new Set(), metricIds: new Set(), deleteAs: [] };
             defs.set(m.definition_id, e);
@@ -1086,10 +1089,10 @@ module.exports = function registerFeatures(app, { store, pulse, activity, requir
       const month = { fieldCaption: 'Date', function: 'TRUNC_MONTH', fieldAlias: 'Month' };
       const avg = (f, alias) => ({ fieldCaption: f, function: 'AVG', fieldAlias: alias });
       const [byEngagement, kpis, vertical] = await Promise.all([
-        // ALPA: one row per managed service (shown as the "engagements" on the page), sized by spend.
-        q([{ fieldCaption: 'Service', fieldAlias: 'Engagement' }, month, avg('Benchmark Percentile', 'Percentile'), avg('Benchmark Target', 'Target'), { fieldCaption: 'Spend', function: 'SUM', fieldAlias: 'Value' }]),
-        q([month, avg('Availability', 'VRR'), avg('Availability Target', 'VRR Target'), avg('Service Health', 'Health'), avg('Service Health Target', 'Health Target'), avg('Batch On-Time Rate', 'Cycle'), avg('Capacity Threshold', 'Cycle Target'), avg('Benchmark Percentile', 'Percentile')]),
-        q([{ fieldCaption: 'Industry Vertical', fieldAlias: 'Vertical' }])
+        // One row per contract provision (shown as the "engagements" on the page), sized by compensation paid.
+        q([{ fieldCaption: 'Provision', fieldAlias: 'Engagement' }, month, avg('Peer Contract Percentile', 'Percentile'), avg('Peer Contract Target', 'Target'), { fieldCaption: 'Compensation Paid', function: 'SUM', fieldAlias: 'Value' }]),
+        q([month, avg('Contract Compliance Rate', 'VRR'), avg('Compliance Standard', 'VRR Target'), avg('Contract Health Score', 'Health'), avg('Contract Health Target', 'Health Target'), avg('Pay Accuracy Rate', 'Cycle'), avg('Peer Contract Percentile', 'Percentile')]),
+        q([{ fieldCaption: 'Airline Type', fieldAlias: 'Vertical' }])
       ]);
       // Synthetic data runs past today; only use months that have happened.
       const now = new Date();

@@ -13,7 +13,6 @@ import Crumbs from '../components/Crumbs.jsx';
 import SelectionActions from '../components/SelectionActions.jsx';
 import InfoTip from '../components/InfoTip.jsx';
 import Icon from '../components/Icon.jsx';
-import { mask } from '../lib/mask.js';
 
 const COLORS = ['#e6f264', '#7ad7f0', '#f2a65a', '#c39bff', '#6fe3b0', '#ff8fa3'];
 const ZONES = [
@@ -49,7 +48,7 @@ export default function Benchmarks() {
             <InfoTip kind="benchmarks" label="About Peer Benchmarks" />
           </div>
           <p className="lead">
-            How each provision of the {me.tenant.shortName} pilot contract compares with anonymized {mask(state.data?.vertical?.[0] || me.tenant.industry).toLowerCase()} pilot
+            How each provision of the {me.tenant.shortName} pilot contract compares with anonymized {(state.data?.vertical?.[0] || me.tenant.industry).toLowerCase()} pilot
             groups ALPA represents. A 70th percentile means your contract is ahead of 70 out of every 100 peers.
           </p>
         </div>
@@ -198,7 +197,7 @@ function BenchmarkBoard({ data, me }) {
         </div>
         {latest && (
           <div className="bullet-list">
-            {/* ALPA: the server maps availability → vrr, service health → health, batch on-time → cycle (see /api/benchmarks). */}
+            {/* /api/benchmarks: vrr = Contract Compliance Rate, health = Contract Health Score, cycle = Pay Accuracy Rate. */}
             <Bullet label="Contract Compliance Rate" value={latest.vrr} target={latest.vrrTarget} fmt={d3.format('.2%')} min={0.998} max={1} />
             <Bullet label="Contract Health Score" value={latest.health} target={latest.healthTarget} fmt={(v) => `${Math.round(v)}`} max={100} />
             <Bullet label="Pay Accuracy Rate" value={latest.cycle} target={0.98} fmt={d3.format('.1%')} min={0.95} max={1} />
@@ -208,7 +207,7 @@ function BenchmarkBoard({ data, me }) {
       {/* Same actions as a selection on the dashboards. */}
       <SelectionActions
         title="Peer Benchmarks"
-        pulseSource="Infrastructure"
+        pulseSource="Contract"
         selection={selected ? benchmarkSelection(series.find((x) => x.name === selected)) : null}
         onClear={() => setSelected(null)}
         actions={[{ label: 'Set a goal', icon: 'target', onClick: () => setGoalFor(selected) }]}
@@ -236,8 +235,8 @@ function benchmarkSelection(s) {
   return {
     worksheet: 'Peer Benchmarks',
     count: 1,
-    columns: ['Service', 'Month', 'Benchmark Percentile'],
-    rows: s.pts.map((p) => ({ Service: s.name, Month: monthLabel(p.month), 'Benchmark Percentile': ordinal(Math.round(p.v)) })),
+    columns: ['Provision', 'Month', 'Peer Contract Percentile'],
+    rows: s.pts.map((p) => ({ Provision: s.name, Month: monthLabel(p.month), 'Peer Contract Percentile': ordinal(Math.round(p.v)) })),
     dimensions: [s.name],
     measure: null,
     question: `How is ${s.name} performing against peers, and what is driving it?`
@@ -344,7 +343,7 @@ function GoalDialog({ s, current, onClose, onSaved }) {
   const save = async () => {
     setState({ kind: 'saving' });
     try {
-      await api('/api/metrics/create', { method: 'POST', body: { definitionName: 'Benchmark Percentile', engagementType: s.name, goal: v / 100, raw: true, goalName: 'Benchmark goal' } });
+      await api('/api/metrics/create', { method: 'POST', body: { definitionName: 'Peer Contract Percentile', engagementType: s.name, goal: v / 100, raw: true, goalName: 'Benchmark goal' } });
       track('selection-action', { action: 'benchmark-goal', engagement: s.name, goal: v });
       toast(`Goal set: ${s.name} at the ${ordinal(v)} percentile`);
       onSaved();

@@ -1,5 +1,5 @@
 {
-  "_readme": "Customer (tenant) profiles. Qualitative context only — no metric values live here; all KPIs and charts come from the embedded Tableau dashboards. 'features' drive server-side entitlements ('transportation' = Vantage's Transportation Optimization & Savings page); tier 'premium' grants 'benchmarks'. 'dataValue' is the engagement name as it appears in the Tableau data when it differs from the display name. 'clientNames' (optional) lists every [Client Name] a consolidated/portfolio tenant spans; each engagement's 'serviceLine' mirrors [Service Line] in the data. 'accountManager' is the (fictional) ALPA contact shown in Contact ALPA; messages are addressed to them. ALPA demo: only the 'crestline' tenant is shown (see users.json 'hidden'); its engagements are the ALPA-managed services and feature 'aiUsage' unlocks the AI usage & spend page.",
+  "_readme": "Customer (tenant) profiles. Qualitative context only — no metric values live here; all KPIs and charts come from the embedded Tableau dashboards. 'features' drive server-side entitlements ('transportation' = Vantage's Transportation Optimization & Savings page); tier 'premium' grants 'benchmarks'. 'dataValue' is the engagement name as it appears in the Tableau data when it differs from the display name. 'clientNames' (optional) lists every [Client Name] a consolidated/portfolio tenant spans; each engagement's 'serviceLine' mirrors [Service Line] in the data. 'accountManager' is the (fictional) ALPA contact shown in Contact ALPA; messages are addressed to them. ALPA demo: only the 'crestline' tenant is shown (see users.json 'hidden'); its engagements are the contract provisions ([Provision] in the ALPA data) and feature 'aiUsage' unlocks the Retirement Contributions page.",
   "tenants": [
     {
       "id": "northstar",
@@ -50,11 +50,11 @@
     },
     {
       "id": "crestline",
-      "clientName": "Crestline Partners",
+      "clientName": "Crestline Air",
       "shortName": "Crestline",
-      "monogram": "CP",
+      "monogram": "CA",
       "color": "#5B3FD1",
-      "industry": "Retail & Consumer",
+      "industry": "Passenger airline",
       "region": "North America",
       "tier": "standard",
       "demoFocus": "Holiday reserve staffing · retirement contributions",
@@ -64,60 +64,60 @@
       ],
       "engagements": [
         {
-          "name": "Hybrid Cloud Compute",
+          "name": "Reserve Coverage",
           "icon": "grid",
           "description": "40 reserve pilots assigned at the DFW base under the contract's reserve staffing provisions.",
-          "serviceLine": "Cloud & Infrastructure",
-          "dataValue": "Hybrid Cloud Compute"
+          "serviceLine": "Scheduling & Work Rules",
+          "dataValue": "Reserve Coverage"
         },
         {
-          "name": "z/OS Mainframe Operations",
+          "name": "Pay Processing",
           "icon": "database",
           "description": "Pay processing for credit hours, premium pay and per diem against the 5,200 credit-hour guarantee.",
-          "serviceLine": "Mainframe",
-          "dataValue": "z/OS Mainframe Operations"
+          "serviceLine": "Pay & Credit",
+          "dataValue": "Pay Processing"
         },
         {
-          "name": "Storage & Backup",
+          "name": "Vacation & Leave",
           "icon": "chip",
           "description": "Vacation bidding, sick leave and leave-of-absence provisions for every pilot.",
-          "serviceLine": "Cloud & Infrastructure",
-          "dataValue": "Storage & Backup"
+          "serviceLine": "Scheduling & Work Rules",
+          "dataValue": "Vacation & Leave"
         },
         {
-          "name": "Digital Commerce Platform",
+          "name": "Pay Scales",
           "icon": "rocket",
           "description": "Contract pay scales by fleet, seat and longevity year.",
-          "serviceLine": "Applications & AI",
-          "dataValue": "Digital Commerce Platform"
+          "serviceLine": "Compensation & Retirement",
+          "dataValue": "Pay Scales"
         },
         {
-          "name": "Network & Edge",
+          "name": "Grievance Handling",
           "icon": "flow",
           "description": "Grievances filed by pilots and the MEC, from first step through the System Board.",
-          "serviceLine": "Network & Security",
-          "dataValue": "Network & Edge"
+          "serviceLine": "Representation",
+          "dataValue": "Grievance Handling"
         },
         {
-          "name": "Security Operations",
+          "name": "Professional Standards",
           "icon": "shield",
           "description": "Professional Standards, peer support and pilot assistance programs.",
-          "serviceLine": "Network & Security",
-          "dataValue": "Security Operations"
+          "serviceLine": "Representation",
+          "dataValue": "Professional Standards"
         },
         {
-          "name": "AI Platform Services",
+          "name": "Retirement Plans",
           "icon": "spark",
-          "description": "Retirement plans: employer DC contributions, 401(k) match, profit sharing and retiree health funding.",
-          "serviceLine": "Applications & AI",
-          "dataValue": "AI Platform Services"
+          "description": "Retirement plans: employer DC contributions (16% of eligible earnings), profit sharing, retiree health accounts and long-term disability.",
+          "serviceLine": "Compensation & Retirement",
+          "dataValue": "Retirement Plans"
         }
       ],
       "presenterNotes": {
-        "story": "An ALPA pilot group heading into the holiday peak. Contract compliance is above standard and compensation is in line with the contract, but the reserve forecast shows Reserve Coverage peaking at ~94% on Dec 21 — 10 more reserve pilots keep it under the 75% fatigue threshold. Secondary: retirement contributions ran 26% above plan in November, driven by Employer DC Contributions for A321 Captains.",
+        "story": "An ALPA pilot group heading into the holiday peak. Contract compliance is above standard and compensation is in line with the contract, but the reserve forecast shows Reserve Coverage peaking at ~94% on Dec 21 — 10 more reserve pilots keep it under the 75% fatigue threshold. Secondary: retirement contributions were ~$0.9M short of the contract in November — since mid-October the employer DC contribution has been paid on base pay only, not on premium pay, hitting A321 pilots at DFW and LAX hardest.",
         "scenes": [
           "Start on Standard: data monetization. Peer Contract Benchmarks and every AI feature are locked; upgrade to Premium in one click.",
-          "Home briefing: what's happening (contract compliance, schedule utilization, pay and credit, compensation), what needs attention (holiday reserve staffing, retirement contributions), what you can do next.",
+          "Home briefing: what's happening (contract compliance, schedule utilization, pay and credit, compensation), what needs attention (holiday reserve staffing, the retirement contribution shortfall), what you can do next.",
           "Take action on reserve staffing: explore in Pulse or the dashboard, ask the Data Agent, or ask the MEC to press for 10 more reserves (Slack / Teams).",
           "Conversational analytics: Pulse Agent and Data Agent answer in pilot terms from the same governed Tableau data.",
           "Set goals: turn a Peer Contract Benchmark into a tracked Pulse goal."
@@ -286,7 +286,7 @@
       "id": "west-portfolio",
       "clientName": "West Region Portfolio",
       "clientNames": [
-        "Crestline Partners",
+        "Crestline Air",
         "Helix Industries"
       ],
       "shortName": "West Portfolio",

@@ -36,25 +36,25 @@
       "email": "priya.raman@crestline.com",
       "attributes": {
         "client name": [
-          "Crestline Partners"
+          "Crestline Air"
         ],
         "subscription tier": [
           "Standard"
         ],
         "service tower": [
-          "Applications & AI",
-          "Cloud & Infrastructure",
-          "Mainframe",
-          "Network & Security"
+          "Compensation & Retirement",
+          "Pay & Credit",
+          "Representation",
+          "Scheduling & Work Rules"
         ],
         "service": [
-          "AI Platform Services",
-          "Digital Commerce Platform",
-          "Hybrid Cloud Compute",
-          "Network & Edge",
-          "Security Operations",
-          "Storage & Backup",
-          "z/OS Mainframe Operations"
+          "Grievance Handling",
+          "Pay Processing",
+          "Pay Scales",
+          "Professional Standards",
+          "Reserve Coverage",
+          "Retirement Plans",
+          "Vacation & Leave"
         ],
         "service line": [
           "People & Org",
@@ -189,20 +189,20 @@
       "email": "maya.chen@crestline.com",
       "attributes": {
         "client name": [
-          "Crestline Partners"
+          "Crestline Air"
         ],
         "subscription tier": [
           "Standard"
         ],
         "service tower": [
-          "Cloud & Infrastructure",
-          "Applications & AI"
+          "Scheduling & Work Rules",
+          "Compensation & Retirement"
         ],
         "service": [
-          "Hybrid Cloud Compute",
-          "Storage & Backup",
-          "Digital Commerce Platform",
-          "AI Platform Services"
+          "Reserve Coverage",
+          "Vacation & Leave",
+          "Pay Scales",
+          "Retirement Plans"
         ],
         "service line": [
           "Technology"

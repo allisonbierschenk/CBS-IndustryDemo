@@ -8,7 +8,6 @@ import Icon from './Icon.jsx';
 import InfoTip from './InfoTip.jsx';
 import PulseMarkup from './PulseMarkup.jsx';
 import ShareAttentionDialog from './ShareAttentionDialog.jsx';
-import { mask } from '../lib/mask.js';
 
 // embedded: rendered inside Home's "What needs attention" section, under the briefing's own stories — no card or
 // heading of its own, the Pulse rows first. exclude(name) hides metrics a story above already covers (the
@@ -121,7 +120,7 @@ export default function AttentionPanel({ embedded = false, exclude = () => false
                   onContact={() =>
                     contactAbout(
                       m.name,
-                      `I'd like to discuss ${m.name} (${mask(m.source)}).`,
+                      `I'd like to discuss ${m.name} (${m.source}).`,
                       [m.issue, m.expectation, ...(m.drivers || []).map((d) => `Driven by ${d}`)],
                       agendaFor(m.name, [`What is driving the change in ${m.name}?`, 'What should we do about it, and by when?'])
                     )

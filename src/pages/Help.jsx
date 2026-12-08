@@ -4,8 +4,7 @@ import { useContact } from '../context/ContactContext.jsx';
 import { useSession } from '../context/SessionContext.jsx';
 import Crumbs from '../components/Crumbs.jsx';
 
-// ALPA definitions of the portal's measures. Values and targets are the ones Tableau returns (see config/alpa-mask.json
-// for which Tableau field each measure is shown for).
+// ALPA definitions of the portal's measures. Each is a field (or Pulse metric) of the same name in the ALPA data sources.
 const KPIS = [
   ['Contract Compliance Rate', 'Share of scheduled time each contract provision was honored as written, averaged across provisions. The contract standard is 99.95%; the dashboard bars show each provision against it.'],
   ['Schedule Utilization', 'Average share of available pilot staffing in use across scheduling, vacation and leave, representation and pay processing. Above the 75% fatigue threshold, reserves get called too often.'],

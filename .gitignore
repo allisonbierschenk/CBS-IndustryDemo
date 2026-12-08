@@ -7,3 +7,7 @@ data/activity.jsonl
 data/attention-cache.json
 data/portal-metrics.json
 data/slack-user-tokens.json
+
+# ALPA native build output (regenerate with tableau/alpa scripts / scripts/generate-alpa-data.cjs)
+tableau/alpa/build/
+data/alpa_*.csv

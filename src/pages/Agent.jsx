@@ -12,7 +12,6 @@ import PulseAiNote from '../components/PulseAiNote.jsx';
 import PulseMarkup, { direction } from '../components/PulseMarkup.jsx';
 import TrendChart from '../components/TrendChart.jsx';
 import { AiLock } from '../components/BenchmarkLock.jsx';
-import { mask } from '../lib/mask.js';
 import SlackConversationDialog from '../components/SlackConversationDialog.jsx';
 
 const plain = (s) => String(s || '').replace(/<[^>]+>/g, '');
@@ -157,7 +156,7 @@ function AgentChat() {
   const lastRef = useRef(null);
   const [params, setParams] = useSearchParams();
   // Which data source's metrics to ask (e.g. "Transportation"); ?source= sets it, else the first source.
-  const [picked, setPicked] = useState(() => mask(params.get('source')));
+  const [picked, setPicked] = useState(() => params.get('source'));
   const sourceLabels = (prep.sources || []).map((s) => s.label);
   const source = sourceLabels.includes(picked) ? picked : sourceLabels[0] || null;
 
@@ -189,7 +188,7 @@ function AgentChat() {
     try {
       const d = await api('/api/agent/chat', { method: 'POST', body: { question, conversationId, source: src } });
       setConversationId(d.conversationId);
-      setMessages((m) => [...m, { role: 'assistant', content: d.content, insightCards: d.insightCards || [], source: mask(d.source), metricCount: d.metricCount }]);
+      setMessages((m) => [...m, { role: 'assistant', content: d.content, insightCards: d.insightCards || [], source: d.source, metricCount: d.metricCount }]);
       setFollowups((d.followups || []).slice(0, 3));
     } catch (e) {
       setMessages((m) => [...m, { role: 'error', text: e.message }]);
@@ -206,11 +205,11 @@ function AgentChat() {
     if (!q || handedOff.current || !prep.metrics) return;
     handedOff.current = true;
     // Source tabs are in ALPA wording; metrics[].source and ?source= carry the real Tableau label.
-    const named = mask(prep.metrics.find((m) => mask(q).toLowerCase().includes(m.name.toLowerCase()))?.source);
-    const src = sourceLabels.includes(mask(params.get('source'))) ? mask(params.get('source')) : named || sourceLabels[0];
+    const named = prep.metrics.find((m) => q.toLowerCase().includes(m.name.toLowerCase()))?.source;
+    const src = sourceLabels.includes(params.get('source')) ? params.get('source') : named || sourceLabels[0];
     setPicked(src);
     setParams({}, { replace: true });
-    send(mask(q), src, q);
+    send(q, src, q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prep.metrics]);
 
@@ -227,7 +226,7 @@ function AgentChat() {
   };
 
   const multiSource = sourceLabels.length > 1;
-  const inScope = (prep.metrics || []).filter((m) => mask(m.source) === source);
+  const inScope = (prep.metrics || []).filter((m) => m.source === source);
   const suggested = prep.suggestedBySource?.[source] || [];
   const sourceLabel = multiSource ? `${source} metrics` : 'your contract';
 
@@ -296,7 +295,7 @@ function AgentChat() {
                   <div className="kicker">Metrics in scope{multiSource ? ` · ${source}` : ''}</div>
                   <div className="metric-pills">
                     {inScope.map((m) => (
-                      <span key={m.metricId} className="metric-pill" title={mask(m.source)}>
+                      <span key={m.metricId} className="metric-pill" title={m.source}>
                         {m.name}
                       </span>
                     ))}

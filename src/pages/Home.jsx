@@ -11,7 +11,6 @@ import AttentionPanel from '../components/AttentionPanel.jsx';
 import SlackDialog from '../components/SlackDialog.jsx';
 import Icon from '../components/Icon.jsx';
 import InfoTip from '../components/InfoTip.jsx';
-import { mask } from '../lib/mask.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -19,13 +18,11 @@ function greeting() {
 }
 const pct = (v, d = 1) => (v == null ? '—' : `${(v * 100).toFixed(d)}%`);
 const money = (v) => (v == null ? '—' : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`);
-const fmtKpi = (k) => (k.format === 'percent3' ? pct(k.value, 3) : k.format === 'percent1' ? pct(k.value, 1) : k.format === 'mips' ? `${Math.round(k.value).toLocaleString()}` : String(k.value));
+const fmtKpi = (k) => (k.format === 'percent3' ? pct(k.value, 3) : k.format === 'percent1' ? pct(k.value, 1) : k.format === 'credit' ? `${Math.round(k.value).toLocaleString()}` : String(k.value));
 const longDate = (iso) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '');
 const monthLong = (m) => (m ? new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }) : '');
 // Pulse metrics a briefing story already covers — left out of the Pulse rows under the stories so nothing shows twice.
-// Names arrive already in ALPA wording (the server masks them), so compare with the masked name.
-const AI_SPEND_METRIC = mask('AI Token Spend');
-// question: Tableau's wording, sent as is; the Data Agent shows it in ALPA wording.
+const RETIREMENT_METRICS = ['Retirement Contributions', 'Contribution Compliance Rate', 'Contribution Shortfall'];
 const askAgent = (question) => window.dispatchEvent(new CustomEvent('data-agent:ask', { detail: { question } }));
 
 export default function Home() {
@@ -42,8 +39,9 @@ export default function Home() {
   }, []);
   const d = b.data;
   const cap = d?.capacity;
-  const ai = d?.ai;
-  const svc = cap ? mask(cap.service) : ''; // shown; cap.service (real) is what links and questions use
+  const ret = d?.retirement;
+  const short = ret && ret.ratio != null && ret.ratio < 0.995;
+  const svc = cap?.service || '';
 
   const requestCapacity = () => {
     track('selection-action', { action: 'capacity-request', servers: cap?.additional });
@@ -64,16 +62,19 @@ export default function Home() {
         .join('\n')
     );
   };
-  const reviewAi = () => {
-    track('selection-action', { action: 'ai-spend-review' });
+  const reviewRetirement = () => {
+    track('selection-action', { action: 'retirement-review' });
     contact(
       'Retirement contributions',
       [
-        `Retirement contributions were ${money(ai.cost)} in ${monthLong(ai.month)} — ${pct(ai.ratio - 1, 0)} over the ${money(ai.budget)} contribution plan.`,
-        ...(ai.drivers || []).map((x) => `• ${mask(x.application)}, ${mask(x.model)}: ${money(x.cost)} (${x.change >= 0 ? '+' : ''}${money(x.change)} vs the month before)`),
+        `Retirement contributions for ${monthLong(ret.month)} were ${money(ret.paid)} against the ${money(ret.due)} the contract requires — ${money(ret.shortfall)} short (${pct(ret.ratio, 1)}).`,
+        ret.dcRate != null ? `• Employer DC was paid at ${pct(ret.dcRate, 1)} of eligible earnings; the contract requires ${pct(ret.dcContract, 0)}.` : null,
+        ...(ret.drivers || []).map((x) => `• ${x.seat}, ${x.type}: ${money(x.shortfall)} short (${x.change >= 0 ? '+' : ''}${money(x.change)} vs the month before)`),
         '',
-        'Can the Retirement & Insurance Committee review these contributions against the plan?'
-      ].join('\n')
+        'Can the Retirement & Insurance Committee review these contributions with the company?'
+      ]
+        .filter((l) => l !== null)
+        .join('\n')
     );
   };
   const shareCapacity = () =>
@@ -116,9 +117,9 @@ export default function Home() {
                 </span>
                 <span className="bkpi-value">
                   {fmtKpi(k)}
-                  {k.format === 'mips' && <small style={{ fontSize: 14, fontWeight: 700, color: 'var(--muted)' }}> credit hrs</small>}
+                  {k.format === 'credit' && <small style={{ fontSize: 14, fontWeight: 700, color: 'var(--muted)' }}> credit hrs</small>}
                 </span>
-                <Spark points={k.trend} target={k.format === 'mips' ? null : k.target} />
+                <Spark points={k.trend} target={k.format === 'credit' ? null : k.target} />
                 <span className="bkpi-sub">{k.sub}</span>
               </Link>
             ) : (
@@ -180,15 +181,15 @@ export default function Home() {
                 <CapacityChart series={cap.series} headroom={cap.headroom} />
               </div>
               <div className="story-actions">
-                <Link className="btn btn-lime btn-sm" to={`/agent?q=${encodeURIComponent('Why is Hybrid Cloud Compute Utilization rising, and what is driving it?')}`}>
+                <Link className="btn btn-lime btn-sm" to={`/agent?q=${encodeURIComponent('Why is Reserve Utilization rising, and what is driving it?')}`}>
                   <Icon name="spark" />
                   Explore in Tableau Pulse
                 </Link>
-                <Link className="btn btn-ghost btn-sm" to={`/dashboards?service=${encodeURIComponent(cap.service)}`}>
+                <Link className="btn btn-ghost btn-sm" to={`/dashboards?provision=${encodeURIComponent(cap.service)}`}>
                   <Icon name="dashboard" />
                   Open the scheduling dashboard
                 </Link>
-                <button className="btn btn-ghost btn-sm" onClick={() => askAgent(`How many virtual servers will ${cap.service} need for the holiday peak, and when?`)}>
+                <button className="btn btn-ghost btn-sm" onClick={() => askAgent(`How many reserve pilots will ${cap.service} need for the holiday peak, and when?`)}>
                   <Icon name="agent" />
                   Ask the assistant
                 </button>
@@ -200,26 +201,27 @@ export default function Home() {
             </article>
           )}
 
-          {ai && ai.ratio > 1 && (
+          {short && (
             <article className="story is-negative">
               <div className="story-head">
                 <div>
                   <span className="story-tag">
                     <Icon name="bolt" size={14} /> Retirement contributions
                   </span>
-                  <span className="att-status">Above plan</span>
+                  <span className="att-status">Below contract</span>
                   <h3>
-                    Retirement contributions ran {pct(ai.ratio - 1, 0)} above plan in {monthLong(ai.month)}
+                    Retirement contributions were {money(ret.shortfall)} short of the contract in {monthLong(ret.month)}
                   </h3>
                 </div>
               </div>
               <p>
-                {money(ai.cost)} across the Boeing, Airbus and Embraer fleets against a {money(ai.budget)} contribution plan
-                {ai.change != null && <> ({ai.change >= 0 ? 'up' : 'down'} {pct(Math.abs(ai.change), 0)} on the month before)</>}.
-                {ai.drivers?.[0] && (
+                {money(ret.paid)} paid of the {money(ret.due)} the contract requires ({pct(ret.ratio, 1)})
+                {ret.priorShortfall != null && <>, up from {money(ret.priorShortfall)} short the month before</>}.
+                {ret.dcRate != null && <> Employer DC was paid at <b>{pct(ret.dcRate, 1)}</b> of eligible earnings against the {pct(ret.dcContract, 0)} in the contract.</>}
+                {ret.drivers?.[0] && (
                   <>
                     {' '}
-                    The increase comes mostly from <b>{mask(ai.drivers[0].application)}</b> for {mask(ai.drivers[0].model)}s (+{money(ai.drivers[0].change)}).
+                    The biggest increase is <b>{ret.drivers[0].seat}</b> ({ret.drivers[0].type}, +{money(ret.drivers[0].change)}).
                   </>
                 )}
               </p>
@@ -230,11 +232,11 @@ export default function Home() {
                     See retirement contributions
                   </Link>
                 )}
-                <button className="btn btn-ghost btn-sm" onClick={() => askAgent('Which application and model are driving our AI token spend increase?')}>
+                <button className="btn btn-ghost btn-sm" onClick={() => askAgent('Which fleet and seat are driving the retirement contribution shortfall, and since when?')}>
                   <Icon name="agent" />
                   Ask the assistant
                 </button>
-                <button className="btn btn-dark btn-sm" onClick={reviewAi}>
+                <button className="btn btn-dark btn-sm" onClick={reviewRetirement}>
                   <Icon name="mail" />
                   Ask the R&amp;I Committee for a review
                 </button>
@@ -250,7 +252,7 @@ export default function Home() {
           )}
           <AttentionPanel
             embedded
-            exclude={(name) => (cap?.additional > 0 && name.toLowerCase().includes(svc.toLowerCase())) || (ai?.ratio > 1 && name === AI_SPEND_METRIC)}
+            exclude={(name) => (cap?.additional > 0 && /^Reserve Utilization$/.test(name)) || (short && RETIREMENT_METRICS.includes(name))}
           />
         </div>
       </section>
@@ -318,7 +320,7 @@ function Spark({ points = [], target }) {
   );
 }
 
-/** Hybrid Cloud Compute utilization: actual (black) then forecast (ALPA persimmon), with the headroom target. */
+/** Reserve Coverage utilization: actual (black) then forecast (ALPA blue), with the fatigue threshold. */
 function CapacityChart({ series = [], headroom = 0.75 }) {
   if (series.length < 2) return null;
   const w = 460;

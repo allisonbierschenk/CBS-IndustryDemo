@@ -11,7 +11,6 @@ import InfoTip from './InfoTip.jsx';
 import { SubscribeDialog } from './SubscribeButton.jsx';
 import { useContact } from '../context/ContactContext.jsx';
 import PulseMarkup from './PulseMarkup.jsx';
-import { mask } from '../lib/mask.js';
 import { AiLock } from './BenchmarkLock.jsx';
 
 const GROUP_LABEL = { data: 'Data', agents: 'Agent', workflows: 'Workflow' };
@@ -180,10 +179,10 @@ export default function DataAgentChat() {
     if (asked >= limit) {
       setMessages([]);
       setConversationId(null);
-      setInput(mask(q));
+      setInput(q);
       return;
     }
-    send(mask(q), q);
+    send(q, q);
   }, [prep, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
 

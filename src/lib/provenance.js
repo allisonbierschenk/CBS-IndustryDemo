@@ -2,9 +2,9 @@
 // freshness, source, security (with the signed-in user's actual JWT attributes) and, in Why Tableau mode,
 // a "Why Tableau helps here" paragraph specific to that surface.
 
-const VI_SOURCE = 'Apex Managed Services - Infrastructure Operations';
+const VI_SOURCE = 'ALPA - Pilot Contract Operations';
 const OPS_SOURCE = 'Apex Consulting - Operational Value & Savings';
-const AI_SOURCE = 'Apex Managed Services - AI Token Usage';
+const AI_SOURCE = 'ALPA - Retirement Contributions';
 const SCOPE_KEYS = ['client name', 'service tower', 'service'];
 
 /** "client name = Vantage Group · service line = Operations, …" from the user's JWT attributes. */
@@ -116,7 +116,7 @@ export function provenance(key, me, extra = {}) {
       return {
         tag: 'VizQL Data Service',
         freshness: 'Live: queried from Tableau each time the page opens.',
-        source: `Benchmark Percentile, Availability, Service Health and Batch On-Time Rate (shown as Peer Contract Percentile, Contract Compliance Rate, Contract Health Score and Pay Accuracy Rate, with their targets) from the published data source “${VI_SOURCE}”, queried with VizQL Data Service as you and drawn by the portal (d3). Set a goal creates your own Tableau Pulse metric through the Pulse REST API: a metric definition from the data source field (POST /pulse/definitions), your metric on it (POST /pulse/metrics:getOrCreate), the goal (PATCH /pulse/metrics/{id}) and the follow (POST /pulse/subscriptions); each “Your goals” card is live from POST /pulse/insights/ban.`,
+        source: `Peer Contract Percentile, Contract Compliance Rate, Contract Health Score and Pay Accuracy Rate (with their targets) from the published data source “${VI_SOURCE}”, queried with VizQL Data Service as you and drawn by the portal (d3). Set a goal creates your own Tableau Pulse metric through the Pulse REST API: a metric definition from the data source field (POST /pulse/definitions), your metric on it (POST /pulse/metrics:getOrCreate), the goal (PATCH /pulse/metrics/{id}) and the follow (POST /pulse/subscriptions); each “Your goals” card is live from POST /pulse/insights/ban.`,
         security: `${RLS(me, SCOPE_KEYS)} Premium is enforced on the server: clients outside the plan get no data at all, and the subscription tier also travels in the sign-in token.`,
         why: 'This is how ALPA turns its view across every pilot group it represents into a paid Premium insight. The page isn’t a Tableau dashboard — it’s ALPA’s own design, fed by the same governed data source through VizQL Data Service — so a custom, on-brand product still uses the single source of truth and the same row-level security, with no second analytics stack. One portal serves Standard and Premium clients alike, and adding a new paid insight is publishing a view, not a software project. And because Tableau Pulse has a full REST API, a client can turn any benchmark into their own tracked goal in one click — a real Pulse metric, built from the governed data source, with no analyst involved.'
       };
@@ -147,16 +147,16 @@ export function provenance(key, me, extra = {}) {
     case 'aiUsage':
       return {
         tag: 'MuleSoft → Tableau',
-        freshness: 'MuleSoft connectors collect a usage snapshot from each AI provider once a day; this page queries Tableau live when it opens. (Demo: sample data, no live connectors.)',
-        source: `MuleSoft connectors call each provider’s usage & billing API (OpenAI, Anthropic, Google) and write one row per day × provider × model × application × business unit — tokens, requests, cost — to the published data source “${AI_SOURCE}”. The cards are VizQL Data Service queries as you; the dashboard below is the embedded Tableau view on the same data source; the AI Token Spend Pulse metric (Retirement Contributions) watches it for you. The portal shows these Tableau fields under ALPA pilot-contract labels; the data, data sources and Pulse metrics in Tableau are unchanged.`,
+        freshness: 'The MuleSoft Payroll Connector collects the company’s payroll contribution files once a day; this page queries Tableau live when it opens. (Demo: synthetic data, no live payroll connection.)',
+        source: `The MuleSoft Payroll Connector reads the company’s payroll contribution files and writes one row per day × fleet × seat × base × contribution type — eligible earnings, contributions paid and contributions the contract requires — to the published data source “${AI_SOURCE}”. The page is a Tableau data app that queries that data source live as you; the Retirement Contributions, Contribution Compliance Rate and Contribution Shortfall Pulse metrics watch it for you.`,
         security: RLS(me, ['client name']),
-        why: 'MuleSoft is how the usage gets out of each provider reliably, every day, in one shape — and MuleSoft can report on what it moves. Tableau is where those daily snapshots accumulate into a governed history next to your contract data: compare fleets, track contributions against each base’s plan, see which contribution types and seats drive an increase, and let Pulse flag the month you go over plan — with the same row-level security as every other view in the portal.'
+        why: 'MuleSoft is how the contribution data gets out of company payroll reliably, every day, in one shape. Tableau is where those daily files accumulate into a governed history next to your contract data: check what was paid against what the contract requires, see which fleets, seats and bases a shortfall hits, and let Pulse flag the month contributions fall short — with the same row-level security as every other view in the portal.'
       };
     case 'briefing':
       return {
         tag: 'VizQL Data Service',
         freshness: 'Live: queried from Tableau when the page opens (cached for 5 minutes).',
-        source: `VizQL Data Service queries as you against “${VI_SOURCE}” (availability, capacity, the holiday forecast, mainframe, spend vs budget) and “${AI_SOURCE}” (AI token spend). The portal shows these Tableau fields under ALPA pilot-contract labels; the data, data sources and Pulse metrics in Tableau are unchanged.`,
+        source: `VizQL Data Service queries as you against “${VI_SOURCE}” (contract compliance, schedule utilization, the holiday reserve forecast, pay and credit, compensation vs contract) and “${AI_SOURCE}” (retirement contributions paid vs due).`,
         security: RLS(me, SCOPE_KEYS),
         why: 'The briefing is drawn by the portal, but every number on it is a Tableau query on the same governed data sources as the dashboards and Pulse metrics — so the tile, the chart and the Pulse alert can’t disagree, and each person sees only the contract areas their access allows.'
       };

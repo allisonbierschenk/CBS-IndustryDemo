@@ -68,20 +68,6 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(express.json({ limit: '20kb' }));
 
-// ── ALPA masking (config/alpa-mask.json) ────────────────────────────────────
-// Every API still queries the original Tableau assets. Responses the browser displays are relabeled as the ALPA
-// member experience on the way out; questions and the few names the browser sends back (a metric definition, a
-// service for a goal) are turned back into the real Tableau names on the way in. Token, embed, auth and
-// Slack-connection endpoints are left alone.
-const alpaMask = require('./lib/mask.cjs');
-const MASKED = /^\/api\/(users|me|briefing|attention|agent|mcp|benchmarks|ai-usage|metrics|subscriptions|library|feeds|data-details|authoring\/sources|activity)(\/|$|\?)/;
-const UNMASK_BODY = ['question', 'definitionName', 'engagementType', 'source'];
-app.use((req, res, next) => {
-  if (!MASKED.test(req.originalUrl)) return next();
-  if (req.body && typeof req.body === 'object') for (const k of UNMASK_BODY) if (typeof req.body[k] === 'string') req.body[k] = alpaMask.unmask(req.body[k]);
-  alpaMask.maskResponses(req, res, next);
-});
-
 // ── Security headers ────────────────────────────────────────────────────────
 const TABLEAU_SOURCES = ['https://*.online.tableau.com', 'https://*.tableau.com', env.server].filter(Boolean).join(' ');
 app.use((req, res, next) => {
@@ -361,8 +347,7 @@ app.get('/api/agent/context', requireUser, requireAi, async (req, res) => {
     const ask = (list) => list.slice(0, n).map((m) => ({ label: `What are the ${m.name} trends?`, query: `What are the ${m.name} trends?` }));
     // One entry per data source the user follows metrics on (e.g. Value Intelligence, Transportation).
     const sources = [...new Set(metrics.map((m) => m.source))].map((label) => ({ label, count: metrics.filter((m) => m.source === label).length }));
-    // Keyed by the label as the browser will see it (the masking middleware relabels values, not keys).
-    const suggestedBySource = Object.fromEntries(sources.map(({ label }) => [alpaMask.mask(label), ask(metrics.filter((m) => m.source === label))]));
+    const suggestedBySource = Object.fromEntries(sources.map(({ label }) => [label, ask(metrics.filter((m) => m.source === label))]));
     res.json({ metrics, sources, suggested: ask(metrics), suggestedBySource });
   } catch (e) {
     console.error('agent context error:', e.message);
@@ -604,11 +589,11 @@ app.get('/api/mcp/context', requireUser, requireAi, async (req, res) => {
       // One per MCP group: data, Pulse's agent, and signal → action. No "show me my dashboard": Tableau renders
       // its sign-in page instead of the Value Intelligence dashboard image (verified 2026-12-01, see signInImage.cjs).
       // Add it back once get-view-image returns the real dashboard.
-      // { label, query }: the masking middleware relabels label for ALPA; query (never masked) is what the chat sends.
+      // { label, query }: label is shown, query is what the chat sends.
       suggested: [
-        'Which service had the highest capacity utilization last month?',
-        'How is my Hybrid Cloud Compute Utilization trending?',
-        'Which application is driving our AI token spend?'
+        'Which provision had the highest staffing utilization last month?',
+        'How many reserve pilots will Reserve Coverage need for the holiday peak?',
+        'Which fleet and seat are driving the retirement contribution shortfall?'
       ].map((q) => ({ label: q, query: q }))
     });
   } catch (e) {

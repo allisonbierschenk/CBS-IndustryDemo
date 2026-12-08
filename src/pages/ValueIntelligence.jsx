@@ -47,7 +47,7 @@ export default function ValueIntelligence() {
   const vi = me.views.valueIntelligence;
   const early = me.relationship.monthsOfHistory <= 6;
   const opsEngagement = t.engagements.find((e) => e.analytics && me.views[e.analytics]?.entitled);
-  const engagementField = vi.filters.find((f) => /engagement/i.test(f.field) || f.field === 'Service')?.field;
+  const engagementField = vi.filters.find((f) => /engagement/i.test(f.field) || f.field === 'Service' || f.field === 'Provision')?.field;
 
   // In-page anchors (#engagements, #benchmarks) from the nav, breadcrumbs and footer.
   useEffect(() => {
@@ -206,7 +206,7 @@ export default function ValueIntelligence() {
       </section>
 
       {/* Select marks in the dashboard → act on them; also carries the contextual deep link. */}
-      <SelectionActions viz={viz} title={vi.title} extra={contextLink} onDismissExtra={() => setContextLink(null)} pulseSource="Infrastructure" />
+      <SelectionActions viz={viz} title={vi.title} extra={contextLink} onDismissExtra={() => setContextLink(null)} pulseSource="Contract" />
     </div>
   );
 }

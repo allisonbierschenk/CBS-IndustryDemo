@@ -1,34 +1,34 @@
 {
-  "_readme": "Tableau Cloud content wiring for the ALPA client portal. Two embedded dashboards on the 'Apex Managed Services - Infrastructure & AI Insights' workbook: Infrastructure Overview (every client) and AI Token Usage & Spend (clients with 'aiUsage'). Data sources: 'Apex Managed Services - Infrastructure Operations' and 'Apex Managed Services - AI Token Usage' (published, row-level security on client name / service tower / service). The ALPA Transportation view is kept but hidden (no tenant has 'transportation'). 'requires' lists the entitlements a customer must hold before the server will hand out the URL + token. 'width'/'height' = the dashboard's fixed size in Tableau.",
+  "_readme": "Tableau Cloud content wiring for the ALPA pilot member portal (native ALPA content in the 'ALPA Member Portal' project). Two embedded pages: Contract Overview (every pilot group) on the 'ALPA - Member Contract & Retirement Insights' workbook, and Retirement Contributions (pilot groups with 'aiUsage'), the 'ALPA - Retirement Contributions App' data app. Data sources: 'ALPA - Pilot Contract Operations', 'ALPA - Retirement Contributions' and 'ALPA - Pilot Roster & Seniority' (published, row-level security on client name = [Pilot Group]; operations also on service tower = [Contract Area] / service = [Provision]). The view keys (valueIntelligence, aiUsage) are the portal's internal page ids. 'requires' lists the entitlements a member needs before the server hands out the URL + token. 'width'/'height' = the dashboard's fixed size in Tableau.",
   "views": {
     "valueIntelligence": {
-      "title": "Infrastructure Overview",
-      "subtitle": "Holiday capacity forecast · virtual server plan · service availability vs SLA · mainframe MIPS · spend vs budget · peer benchmarks",
-      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/ALPA-InfrastructureAIInsights/InfrastructureOverview",
+      "title": "Contract Overview",
+      "subtitle": "Holiday reserve forecast · reserve staffing plan · contract compliance by provision · credit hours · compensation vs contract · peer benchmarks",
+      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/ALPA-MemberContractRetirementInsights/ContractOverview",
       "width": 1366,
       "height": 1200,
       "requires": [],
       "filters": [
         {
-          "field": "Service Tower",
-          "label": "Service Tower",
-          "allLabel": "All service towers"
+          "field": "Contract Area",
+          "label": "Contract Area",
+          "allLabel": "All contract areas"
         },
         {
-          "field": "Service",
-          "label": "Service",
-          "allLabel": "All services"
+          "field": "Provision",
+          "label": "Provision",
+          "allLabel": "All provisions"
         }
       ],
       "contextLinks": {
         "_comment": "When the customer selects a mark whose [field] equals 'value', the portal offers a jump to the linked page (only if they're entitled to it).",
-        "field": "Service",
+        "field": "Provision",
         "links": [
           {
-            "value": "AI Platform Services",
+            "value": "Retirement Plans",
             "view": "aiUsage",
             "to": "/ai-usage",
-            "label": "Explore AI token usage & spend"
+            "label": "Explore retirement contributions"
           }
         ]
       }
@@ -72,9 +72,9 @@
       ]
     },
     "aiUsage": {
-      "title": "AI Token Usage & Spend",
-      "subtitle": "Token spend by provider · AI spend vs budget · what's driving spend by application and model · business units · cost per 1M tokens",
-      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/ALPA-AIUsageSpendApp/AIUsageandSpend",
+      "title": "Retirement Contributions",
+      "subtitle": "Contributions paid vs what the contract requires · employer DC rate · what is driving the shortfall by fleet & seat · shortfall by base",
+      "url": "https://10ax.online.tableau.com/t/cbsconnectors/views/ALPA-RetirementContributionsApp/RetirementContributionsApp",
       "width": 1366,
       "height": 1150,
       "requires": [
@@ -82,14 +82,14 @@
       ],
       "filters": [
         {
-          "field": "Provider",
-          "label": "Provider",
-          "allLabel": "All providers"
+          "field": "Fleet",
+          "label": "Fleet",
+          "allLabel": "All fleets"
         },
         {
-          "field": "Business Unit",
-          "label": "Business Unit",
-          "allLabel": "All business units"
+          "field": "Base",
+          "label": "Base",
+          "allLabel": "All bases"
         }
       ]
     }
@@ -107,42 +107,50 @@
     "_comment": "Agent = Tableau Pulse Insight Brief. Scope = ONLY the Pulse metrics the signed-in user follows in Tableau, limited to these data sources (by name) and their portal entitlements ('requires'). Row-level security on the published data source scopes each metric to the user's rows. 'view' is the dashboard (views key) built on each data source.",
     "suggestedQuestions": 4,
     "featuredMetrics": [
-      "Hybrid Cloud Compute Utilization",
-      "Service Availability",
-      "Infrastructure Capacity Utilization",
-      "Mainframe MIPS Consumed",
-      "Infrastructure Spend",
-      "AI Token Spend",
-      "Mainframe Batch On-Time Rate",
-      "Service Incidents",
-      "AI Tokens Consumed"
+      "Reserve Utilization",
+      "Contract Compliance Rate",
+      "Schedule Utilization",
+      "Credit Hours Paid",
+      "Compensation vs Contract",
+      "Contribution Compliance Rate",
+      "Contribution Shortfall",
+      "Pay Accuracy Rate",
+      "Grievances Filed",
+      "Compensation Paid",
+      "Retirement Contributions"
     ],
     "datasources": [
       {
-        "name": "Apex Managed Services - Infrastructure Operations",
-        "label": "Infrastructure",
+        "name": "ALPA - Pilot Contract Operations",
+        "label": "Contract",
         "requires": [],
         "view": "valueIntelligence",
         "dateField": "Adjusted Date"
       },
       {
-        "name": "Apex Managed Services - AI Token Usage",
-        "label": "AI usage",
+        "name": "ALPA - Retirement Contributions",
+        "label": "Retirement",
         "requires": [
           "aiUsage"
         ],
         "view": "aiUsage",
         "dateField": "Adjusted Date"
+      },
+      {
+        "name": "ALPA - Pilot Roster & Seniority",
+        "label": "Seniority",
+        "requires": []
       }
     ],
-    "_dateField": "dateField = the date field the Pulse metrics use (their time_dimension). The Data Agent filters to year to date on it by default."
+    "_dateField": "dateField = the date field the Pulse metrics use (their time_dimension). The Data Agent filters to year to date on it by default.",
+    "_datasources": "The Data Agent (MCP) may query every source listed; Pulse metrics come from those with a 'view'. The roster has no Pulse metrics or 'view' (its dashboard, Seniority & Careers, is in the report library)."
   },
   "library": {
     "_comment": "Report library: every view the user can open in this project, limited to these workbooks and their portal entitlements.",
-    "project": "Industry Demo: Professional Services",
+    "project": "ALPA Member Portal",
     "workbooks": [
       {
-        "name": "ALPA - Infrastructure & AI Insights",
+        "name": "ALPA - Member Contract & Retirement Insights",
         "requires": []
       }
     ]
@@ -155,9 +163,9 @@
     "prewarmConcurrency": 2
   },
   "scorecard": {
-    "_comment": "Service scorecard built from this worksheet's summary data in the Infrastructure Overview dashboard.",
-    "worksheet": "Service Performance",
-    "keyField": "Service",
+    "_comment": "Provision scorecard built from this worksheet’s summary data in the Contract Overview dashboard.",
+    "worksheet": "Provision Performance",
+    "keyField": "Provision",
     "maxRows": 25
   },
   "links": {
@@ -171,12 +179,16 @@
     ],
     "datasources": [
       {
-        "name": "Apex Managed Services - Infrastructure Operations",
-        "label": "Infrastructure operations data"
+        "name": "ALPA - Pilot Contract Operations",
+        "label": "Pilot contract operations"
       },
       {
-        "name": "Apex Managed Services - AI Token Usage",
-        "label": "AI token usage data (MuleSoft)"
+        "name": "ALPA - Retirement Contributions",
+        "label": "Retirement contributions (MuleSoft payroll)"
+      },
+      {
+        "name": "ALPA - Pilot Roster & Seniority",
+        "label": "Pilot roster & seniority"
       }
     ]
   },
@@ -185,76 +197,76 @@
     "tokenDays": 30,
     "items": [
       {
-        "key": "service-monthly",
-        "title": "Service performance by month",
-        "datasource": "Apex Managed Services - Infrastructure Operations",
+        "key": "provision-monthly",
+        "title": "Contract provisions by month",
+        "datasource": "ALPA - Pilot Contract Operations",
         "fields": [
           {
-            "fieldCaption": "Client Name"
+            "fieldCaption": "Pilot Group"
           },
           {
-            "fieldCaption": "Service Tower"
+            "fieldCaption": "Contract Area"
           },
           {
-            "fieldCaption": "Service"
+            "fieldCaption": "Provision"
           },
           {
             "fieldCaption": "Date",
             "function": "TRUNC_MONTH"
           },
           {
-            "fieldCaption": "Availability",
+            "fieldCaption": "Contract Compliance Rate",
             "function": "AVG"
           },
           {
-            "fieldCaption": "Capacity Utilization",
+            "fieldCaption": "Staffing Utilization",
             "function": "AVG"
           },
           {
-            "fieldCaption": "Incidents",
+            "fieldCaption": "Grievances Filed",
             "function": "SUM"
           },
           {
-            "fieldCaption": "Spend",
+            "fieldCaption": "Compensation Paid",
             "function": "SUM"
           },
           {
-            "fieldCaption": "Budget",
+            "fieldCaption": "Contract Compensation",
             "function": "SUM"
           }
         ]
       },
       {
-        "key": "ai-tokens-monthly",
-        "title": "AI token usage by month (MuleSoft-collected)",
-        "datasource": "Apex Managed Services - AI Token Usage",
+        "key": "retirement-monthly",
+        "title": "Retirement contributions by month (MuleSoft payroll)",
+        "datasource": "ALPA - Retirement Contributions",
         "fields": [
           {
-            "fieldCaption": "Provider"
+            "fieldCaption": "Fleet"
           },
           {
-            "fieldCaption": "Model"
+            "fieldCaption": "Seat"
           },
           {
-            "fieldCaption": "Application"
+            "fieldCaption": "Base"
           },
           {
-            "fieldCaption": "Business Unit"
+            "fieldCaption": "Contribution Type"
           },
           {
             "fieldCaption": "Date",
             "function": "TRUNC_MONTH"
           },
           {
-            "fieldCaption": "Total Tokens",
+            "fieldCaption": "Contributions Paid",
             "function": "SUM"
           },
           {
-            "fieldCaption": "Cost",
+            "fieldCaption": "Contributions Due",
             "function": "SUM"
           },
           {
-            "fieldCaption": "AI Budget",
+            "fieldCaption": "Eligible Earnings",
             "function": "SUM"
           }
         ]
@@ -262,91 +274,92 @@
     ]
   },
   "benchmarks": {
-    "_comment": "Premium Peer Infrastructure Benchmarks: custom (headless) d3 page from the 'Apex Managed Services - Infrastructure Operations' data source (VizQL Data Service as the user, so RLS applies). 'cover' blurs the benchmarks tile inside the dashboard for clients without 'benchmarks'.",
+    "_comment": "Premium Peer Contract Benchmarks: custom (headless) d3 page from the 'ALPA - Pilot Contract Operations' data source (VizQL Data Service as the user, so RLS applies). 'cover' blurs the benchmarks tile inside the dashboard for pilot groups without 'benchmarks'.",
     "requires": [
       "benchmarks"
     ],
     "price": "$5/month",
     "cover": {
       "view": "valueIntelligence",
-      "worksheet": "Peer Infrastructure Benchmarks"
+      "worksheet": "Peer Contract Benchmarks"
     },
-    "datasource": "Apex Managed Services - Infrastructure Operations"
+    "datasource": "ALPA - Pilot Contract Operations"
   },
   "goals": {
-    "_comment": "Premium: clients create their OWN Tableau Pulse metric with a goal — the portal creates a brand-new Pulse metric definition on this data source (POST /api/-/pulse/definitions) from the field below, then the client's metric on it (metrics:getOrCreate, filtered to their client + optional engagement), sets the goal (PATCH metric goals) and follows it (POST subscriptions). No dependency on existing Pulse content. 'field' / 'timeField' are data source field captions (resolved to field names with VizQL Data Service read-metadata); a measure is offered only if the data source has it.",
-    "datasource": "Apex Managed Services - Infrastructure Operations",
+    "_comment": "Premium: clients create their OWN Tableau Pulse metric with a goal — the portal creates a brand-new Pulse metric definition on this data source (POST /api/-/pulse/definitions) from the field below, then the client's metric on it (metrics:getOrCreate, filtered to their pilot group ('clientField') + optional provision ('engagementField')), sets the goal (PATCH metric goals) and follows it (POST subscriptions). No dependency on existing Pulse content. 'field' / 'timeField' are data source field captions (resolved to field names with VizQL Data Service read-metadata); a measure is offered only if the data source has it.",
+    "datasource": "ALPA - Pilot Contract Operations",
     "timeField": "Date",
     "dimensions": [
-      "Client Name",
-      "Service Tower",
-      "Service",
-      "Location",
-      "Service Status"
+      "Pilot Group",
+      "Contract Area",
+      "Provision",
+      "Base",
+      "Contract Status"
     ],
     "measures": [
       {
-        "field": "Benchmark Percentile",
-        "label": "Benchmark Percentile",
+        "field": "Peer Contract Percentile",
+        "label": "Peer Contract Percentile",
         "aggregation": "AVERAGE",
         "format": "NUMBER",
         "percentile": true
       },
       {
-        "field": "Availability",
-        "label": "Service Availability",
+        "field": "Contract Compliance Rate",
+        "label": "Contract Compliance Rate",
         "aggregation": "AVERAGE",
         "format": "PERCENT"
       },
       {
-        "field": "Capacity Utilization",
-        "label": "Capacity Utilization",
+        "field": "Staffing Utilization",
+        "label": "Staffing Utilization",
         "aggregation": "AVERAGE",
         "format": "PERCENT",
         "downIsGood": true
       },
       {
-        "field": "Batch On-Time Rate",
-        "label": "Mainframe Batch On-Time Rate",
+        "field": "Pay Accuracy Rate",
+        "label": "Pay Accuracy Rate",
         "aggregation": "AVERAGE",
         "format": "PERCENT"
       },
       {
-        "field": "MIPS Consumed",
-        "label": "Mainframe MIPS Consumed",
-        "aggregation": "AVERAGE",
-        "format": "NUMBER",
-        "downIsGood": true
-      },
-      {
-        "field": "Service Health",
-        "label": "Service Health",
+        "field": "Credit Hours Paid",
+        "label": "Credit Hours Paid",
         "aggregation": "AVERAGE",
         "format": "NUMBER"
       },
       {
-        "field": "Spend",
-        "label": "Infrastructure Spend",
-        "aggregation": "SUM",
-        "format": "CURRENCY",
-        "downIsGood": true
+        "field": "Contract Health Score",
+        "label": "Contract Health Score",
+        "aggregation": "AVERAGE",
+        "format": "NUMBER"
       },
       {
-        "field": "Incidents",
-        "label": "Service Incidents",
+        "field": "Compensation Paid",
+        "label": "Compensation Paid",
+        "aggregation": "SUM",
+        "format": "CURRENCY"
+      },
+      {
+        "field": "Grievances Filed",
+        "label": "Grievances Filed",
         "aggregation": "SUM",
         "format": "NUMBER",
         "downIsGood": true
       }
-    ]
+    ],
+    "clientField": "Pilot Group",
+    "engagementField": "Provision"
   },
   "briefing": {
     "_comment": "Home briefing KPIs and stories, queried live with VizQL Data Service as the user (RLS applies).",
-    "infra": "Apex Managed Services - Infrastructure Operations",
-    "tokens": "Apex Managed Services - AI Token Usage",
-    "headroom": 0.75,
-    "sla": 0.9995,
-    "provisionedServers": 40,
-    "mipsCapacity": 5200
+    "operations": "ALPA - Pilot Contract Operations",
+    "contributions": "ALPA - Retirement Contributions",
+    "fatigueThreshold": 0.75,
+    "complianceStandard": 0.9995,
+    "reservesAssigned": 40,
+    "creditHourGuarantee": 5200,
+    "dcRate": 0.16
   }
 }
