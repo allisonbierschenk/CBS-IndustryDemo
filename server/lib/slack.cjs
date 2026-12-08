@@ -29,6 +29,8 @@ class SlackError extends Error {
   }
 }
 
+const { maskDeep } = require('./mask.cjs');
+
 function createSlackClient({ token, fetchImpl = fetch } = {}) {
   const connected = /^xoxb-/.test(token || '');
 
@@ -171,7 +173,8 @@ function createSlackClient({ token, fetchImpl = fetch } = {}) {
   }
 
   /** as: { name, avatar } posts under that person's name and picture (needs chat:write.customize; else ignored). */
-  const post = async (channel, { text, blocks, thread_ts }, { as = null } = {}) => {
+  const post = async (channel, msg, { as = null } = {}) => {
+    const { text, blocks, thread_ts } = maskDeep(msg); // ALPA wording on everything the portal sends to Slack
     const custom = as && (await scopes()).has('chat:write.customize') ? { username: as.name, ...(as.avatar ? { icon_url: as.avatar } : {}) } : {};
     return call('chat.postMessage', { channel, text, blocks, thread_ts, unfurl_links: false, unfurl_media: false, ...custom });
   };
@@ -190,7 +193,7 @@ function createSlackClient({ token, fetchImpl = fetch } = {}) {
     const im = await call('conversations.open', { users: user.id }, { as: userToken });
     return { channel: im.channel.id, label: `a direct message to ${user.name}`, mention: '', groupDm: false, asUser: true };
   }
-  const postAs = (userToken, channel, { text, blocks, thread_ts }) => call('chat.postMessage', { channel, text, blocks, thread_ts, unfurl_links: false, unfurl_media: false }, { as: userToken });
+  const postAs = (userToken, channel, msg) => { const { text, blocks, thread_ts } = maskDeep(msg); return call('chat.postMessage', { channel, text, blocks, thread_ts, unfurl_links: false, unfurl_media: false }, { as: userToken }); };
 
   return { connected, call, scopes, sharer, channels, people, resolveChannel, resolveUser, resolveDestination, openMentionChat, directMessageAs, postAs, post, permalink };
 }

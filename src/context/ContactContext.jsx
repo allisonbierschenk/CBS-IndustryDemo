@@ -5,7 +5,7 @@ import Icon from '../components/Icon.jsx';
 import { useSession } from './SessionContext.jsx';
 
 const ContactContext = createContext(() => {});
-const TOPICS = ['General question', 'Request a change', 'Capacity request', 'Incident or service issue', 'AI usage & spend', 'Data or dashboard question', 'Schedule a review', 'Premium subscription', 'Billing'];
+const TOPICS = ['General question', 'Request a change', 'Reserve staffing request', 'Grievance or contract issue', 'Retirement contributions', 'Data or dashboard question', 'Schedule a review', 'Premium subscription', 'Dues & billing'];
 
 export function ContactProvider({ children }) {
   const [open, setOpen] = useState(null); // { topic, message }

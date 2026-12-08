@@ -21,12 +21,12 @@ export function RequireView({ view, children }) {
           This analytics experience isn’t part of {me.tenant.clientName}’s portal
         </h1>
         <p className="muted">
-          Additional dashboards are provisioned per service. Your Infrastructure Overview covers every service ALPA
-          manages for you.
+          Additional dashboards are added per contract area. Your Contract Overview covers every provision of your
+          pilot contract.
         </p>
         <Link className="btn btn-dark" to="/dashboards">
           <Icon name="arrowLeft" />
-          Back to Infrastructure
+          Back to Contract
         </Link>
       </section>
     </div>

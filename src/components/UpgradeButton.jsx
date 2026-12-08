@@ -13,8 +13,8 @@ import Icon from './Icon.jsx';
 // What Premium adds, framed as the value to the client.
 const included = (t) => [
   ['agent', 'Ask your data anything', 'Conversational AI: the Pulse Agent, the Data Agent and Tableau Agent answer plain-language questions from your governed data, with your security applied.'],
-  ['star', 'Know where you stand', `Your percentile against anonymized ${t.industry.toLowerCase()} peers — for every managed service, and how it’s trending.`],
-  ['target', 'Know where to invest next', 'See which services are furthest from the top quartile, so effort goes where it pays off most.'],
+  ['star', 'Know where you stand', `Your contract’s percentile against anonymized pilot groups ALPA represents — for every provision, and how it’s trending.`],
+  ['target', 'Know where to invest next', 'See which provisions are furthest from the top quartile, so the next negotiation focuses where it matters most.'],
   ['target', 'Set your own goals', 'Create your own metrics with a target — we track your progress and flag when you’re off track.'],
   ['calendar', 'Turn gaps into a plan', 'Benchmark reviews with your ALPA team to agree what to change, and by when.'],
   ['chart', 'Answer your own questions', 'Build your own reports in Tableau on the same governed data, with the same security.']

@@ -10,8 +10,8 @@ import DemoReset from '../components/DemoReset.jsx';
 
 const ROLE_ICON = { Executive: 'users', Practitioner: 'grid' };
 const HIGHLIGHTS = [
-  ['calendar', 'Holiday capacity forecast', 'See the peak coming and request capacity in one click.'],
-  ['bolt', 'AI usage & spend', 'Token cost by provider, model and application — collected by MuleSoft.'],
+  ['calendar', 'Holiday reserve forecast', 'See the holiday peak coming and ask your MEC for more reserves in one click.'],
+  ['bolt', 'Retirement contributions', 'Contributions by fleet, seat and plan type — collected from payroll by MuleSoft.'],
   ['spark', 'Tableau Pulse & agents', 'Ask in plain language; answers from your governed metrics.']
 ];
 
@@ -53,12 +53,12 @@ export default function Login() {
   return (
     <div className="frame">
       <div className="sx-shell">
-        <aside className="sx-brand" aria-label="ALPA client portal">
-          <div className="sx-logo brand"><img className="brand-logo" src="/img/alpa-logo.png" alt="ALPA" /><span className="brand-name">Air Line Pilots Association</span><span className="brand-sub">Client Portal</span></div>
+        <aside className="sx-brand" aria-label="ALPA member portal">
+          <div className="sx-logo brand"><img className="brand-logo" src="/img/alpa-logo.png" alt="ALPA" /><span className="brand-name">Air Line Pilots Association</span><span className="brand-sub">Member Portal</span></div>
           <div className="sx-brand-copy">
             <div className="sx-tagline"><span>Protecting Pilots,</span> Securing Aviation.</div>
-            <h1>Your managed environment, in one place.</h1>
-            <p>Data centers, mainframe, cloud, network and AI platform — what&apos;s happening, what needs attention, and what to do next.</p>
+            <h1>Your contract, pay and retirement, in one place.</h1>
+            <p>Compensation, seniority and scheduling, work rules, retirement and representation — what&apos;s happening, what needs attention, and what to do next.</p>
             <ul className="sx-highlights">
               {HIGHLIGHTS.map(([icon, title, text]) => (
                 <li key={title}>

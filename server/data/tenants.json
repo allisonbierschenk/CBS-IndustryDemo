@@ -57,7 +57,7 @@
       "industry": "Retail & Consumer",
       "region": "North America",
       "tier": "standard",
-      "demoFocus": "Holiday capacity planning · AI token spend",
+      "demoFocus": "Holiday reserve staffing · retirement contributions",
       "clientSince": "2025-01-01",
       "features": [
         "aiUsage"
@@ -66,65 +66,67 @@
         {
           "name": "Hybrid Cloud Compute",
           "icon": "grid",
-          "description": "40 virtual servers in the Dallas data center that run Crestline's digital commerce workloads.",
+          "description": "40 reserve pilots assigned at the DFW base under the contract's reserve staffing provisions.",
           "serviceLine": "Cloud & Infrastructure",
           "dataValue": "Hybrid Cloud Compute"
         },
         {
           "name": "z/OS Mainframe Operations",
           "icon": "database",
-          "description": "Order management, inventory and payments batch on z/OS in Raleigh (5,200 MIPS installed).",
+          "description": "Pay processing for credit hours, premium pay and per diem against the 5,200 credit-hour guarantee.",
           "serviceLine": "Mainframe",
           "dataValue": "z/OS Mainframe Operations"
         },
         {
           "name": "Storage & Backup",
           "icon": "chip",
-          "description": "Primary storage, backup and recovery for every managed workload.",
+          "description": "Vacation bidding, sick leave and leave-of-absence provisions for every pilot.",
           "serviceLine": "Cloud & Infrastructure",
           "dataValue": "Storage & Backup"
         },
         {
           "name": "Digital Commerce Platform",
           "icon": "rocket",
-          "description": "Application operations for the e-commerce storefront, checkout and APIs.",
+          "description": "Contract pay scales by fleet, seat and longevity year.",
           "serviceLine": "Applications & AI",
           "dataValue": "Digital Commerce Platform"
         },
         {
           "name": "Network & Edge",
           "icon": "flow",
-          "description": "WAN, SD-WAN and edge connectivity across stores, distribution centers and data centers.",
+          "description": "Grievances filed by pilots and the MEC, from first step through the System Board.",
           "serviceLine": "Network & Security",
           "dataValue": "Network & Edge"
         },
         {
           "name": "Security Operations",
           "icon": "shield",
-          "description": "24×7 security monitoring, vulnerability management and incident response.",
+          "description": "Professional Standards, peer support and pilot assistance programs.",
           "serviceLine": "Network & Security",
           "dataValue": "Security Operations"
         },
         {
           "name": "AI Platform Services",
           "icon": "spark",
-          "description": "Managed AI platform and model gateway for Crestline's copilots and assistants.",
+          "description": "Retirement plans: employer DC contributions, 401(k) match, profit sharing and retiree health funding.",
           "serviceLine": "Applications & AI",
           "dataValue": "AI Platform Services"
         }
       ],
       "presenterNotes": {
-        "story": "A ALPA-managed retailer heading into the holiday peak. Availability is above SLA and spend is on budget, but the capacity forecast shows Hybrid Cloud Compute peaking at ~94% on Dec 21 — 10 more virtual servers keep it under the 75% headroom target. Secondary: AI token spend is 26% over budget in November, driven by Customer Service Copilot on Claude Sonnet.",
+        "story": "An ALPA pilot group heading into the holiday peak. Contract compliance is above standard and compensation is in line with the contract, but the reserve forecast shows Reserve Coverage peaking at ~94% on Dec 21 — 10 more reserve pilots keep it under the 75% fatigue threshold. Secondary: retirement contributions ran 26% above plan in November, driven by Employer DC Contributions for A321 Captains.",
         "scenes": [
-          "Home briefing: what's happening (availability, capacity, mainframe, spend), what needs attention (holiday capacity, AI spend), what you can do next.",
-          "Holiday capacity: explore in Pulse or the dashboard, ask the assistant, or request 10 virtual servers from the ALPA team (Slack / Teams).",
-          "AI usage & spend: MuleSoft connectors collect each provider's usage daily; Tableau turns the snapshots into history, provider comparisons, budget tracking and the apps driving the increase."
+          "Start on Standard: data monetization. Peer Contract Benchmarks and every AI feature are locked; upgrade to Premium in one click.",
+          "Home briefing: what's happening (contract compliance, schedule utilization, pay and credit, compensation), what needs attention (holiday reserve staffing, retirement contributions), what you can do next.",
+          "Take action on reserve staffing: explore in Pulse or the dashboard, ask the Data Agent, or ask the MEC to press for 10 more reserves (Slack / Teams).",
+          "Conversational analytics: Pulse Agent and Data Agent answer in pilot terms from the same governed Tableau data.",
+          "Set goals: turn a Peer Contract Benchmark into a tracked Pulse goal."
         ],
-        "message": "Proactive, shared visibility into the environment ALPA runs for you — and one click to act on it."
+        "message": "Proactive, shared visibility into the contract ALPA negotiated for you — and one click to act on it."
       },
       "accountManager": {
         "name": "Taylor Brooks",
-        "title": "ALPA Client Partner",
+        "title": "ALPA Pilot Group Representative",
         "email": "taylor.brooks@alpa.org"
       },
       "provider": "ALPA"

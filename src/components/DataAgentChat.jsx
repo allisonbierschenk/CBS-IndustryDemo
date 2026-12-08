@@ -11,6 +11,7 @@ import InfoTip from './InfoTip.jsx';
 import { SubscribeDialog } from './SubscribeButton.jsx';
 import { useContact } from '../context/ContactContext.jsx';
 import PulseMarkup from './PulseMarkup.jsx';
+import { mask } from '../lib/mask.js';
 import { AiLock } from './BenchmarkLock.jsx';
 
 const GROUP_LABEL = { data: 'Data', agents: 'Agent', workflows: 'Workflow' };
@@ -99,6 +100,7 @@ export default function DataAgentChat() {
   }, [open]);
 
   // Anywhere in the portal can open the Data Agent with a question: window.dispatchEvent(new CustomEvent('data-agent:ask', { detail: { question } })).
+  // question is in Tableau's own words (sent as is); the chat shows it in ALPA wording.
   const pendingRef = useRef(null);
   useEffect(() => {
     const onAsk = (e) => {
@@ -138,10 +140,13 @@ export default function DataAgentChat() {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, loading]);
 
-  const send = async (text) => {
-    const question = text.trim();
+  // label: what the chat shows (ALPA wording). query: what's sent, when the real Tableau wording is known (suggested
+  // questions, hand-offs); typed questions are sent as typed and the server turns ALPA terms back into Tableau's.
+  const send = async (text, query = null) => {
+    const label = text.trim();
+    const question = (query || text).trim();
     if (!question || loading || asked >= limit) return;
-    setMessages((m) => [...m, { role: 'user', text: question }]);
+    setMessages((m) => [...m, { role: 'user', text: label }]);
     setInput('');
     setLoading(true);
     try {
@@ -175,10 +180,10 @@ export default function DataAgentChat() {
     if (asked >= limit) {
       setMessages([]);
       setConversationId(null);
-      setInput(q);
+      setInput(mask(q));
       return;
     }
-    send(q);
+    send(mask(q), q);
   }, [prep, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
@@ -249,8 +254,8 @@ export default function DataAgentChat() {
                 {ready && (
                   <div className="mcp-starters">
                     {prep.suggested.map((q) => (
-                      <button key={q} className="starter" onClick={() => send(q)}>
-                        {q}
+                      <button key={q.query} className="starter" onClick={() => send(q.label, q.query)}>
+                        {q.label}
                         <Icon name="arrowRight" />
                       </button>
                     ))}

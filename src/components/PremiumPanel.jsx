@@ -11,7 +11,7 @@ export default function PremiumPanel({ me }) {
   const contact = useContact();
   const premium = me.entitlements.includes('benchmarks');
   const t = me.tenant;
-  const peers = `peer group of ALPA-managed ${t.industry.toLowerCase()} environments`;
+  const peers = 'peer group of pilot contracts ALPA represents';
 
   return (
     <div className={`bench-card${premium ? ' is-premium' : ''}`}>
@@ -25,8 +25,8 @@ export default function PremiumPanel({ me }) {
         </div>
         <p>
           {premium
-            ? `Premium includes Peer Infrastructure Benchmarks (vs an anonymized ${peers}), conversational AI (Pulse Agent, Data Agent and Tableau Agent), your own Pulse metrics with goals, and build-your-own reports.`
-            : `Premium adds Peer Infrastructure Benchmarks — how you compare with an anonymized ${peers} — conversational AI (Pulse Agent, Data Agent and Tableau Agent), your own metrics with goals, and build-your-own reports. They aren't part of your Standard subscription.`}
+            ? `Premium includes Peer Contract Benchmarks (vs an anonymized ${peers}), conversational AI (Pulse Agent, Data Agent and Tableau Agent), your own Pulse metrics with goals, and build-your-own reports.`
+            : `Premium adds Peer Contract Benchmarks — how your contract compares with an anonymized ${peers} — conversational AI (Pulse Agent, Data Agent and Tableau Agent), your own metrics with goals, and build-your-own reports. They aren't part of your Standard subscription.`}
         </p>
       </div>
       {premium ? (
@@ -36,7 +36,7 @@ export default function PremiumPanel({ me }) {
         </Link>
       ) : (
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-ghost" onClick={() => contact('Premium subscription', `We'd like to learn more about adding Peer Infrastructure Benchmarks for ${t.clientName}.`)}>
+          <button className="btn btn-ghost" onClick={() => contact('Premium subscription', `We'd like to learn more about adding Peer Contract Benchmarks for ${t.clientName}.`)}>
             Ask about Premium
           </button>
           <UpgradeButton className="btn btn-dark" label="Upgrade to Premium" />

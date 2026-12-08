@@ -11,6 +11,7 @@ import AttentionPanel from '../components/AttentionPanel.jsx';
 import SlackDialog from '../components/SlackDialog.jsx';
 import Icon from '../components/Icon.jsx';
 import InfoTip from '../components/InfoTip.jsx';
+import { mask } from '../lib/mask.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -22,7 +23,9 @@ const fmtKpi = (k) => (k.format === 'percent3' ? pct(k.value, 3) : k.format === 
 const longDate = (iso) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : '');
 const monthLong = (m) => (m ? new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }) : '');
 // Pulse metrics a briefing story already covers — left out of the Pulse rows under the stories so nothing shows twice.
-const AI_SPEND_METRIC = 'AI Token Spend';
+// Names arrive already in ALPA wording (the server masks them), so compare with the masked name.
+const AI_SPEND_METRIC = mask('AI Token Spend');
+// question: Tableau's wording, sent as is; the Data Agent shows it in ALPA wording.
 const askAgent = (question) => window.dispatchEvent(new CustomEvent('data-agent:ask', { detail: { question } }));
 
 export default function Home() {
@@ -40,21 +43,22 @@ export default function Home() {
   const d = b.data;
   const cap = d?.capacity;
   const ai = d?.ai;
+  const svc = cap ? mask(cap.service) : ''; // shown; cap.service (real) is what links and questions use
 
   const requestCapacity = () => {
     track('selection-action', { action: 'capacity-request', servers: cap?.additional });
     contact(
-      'Capacity request',
+      'Reserve staffing request',
       [
-        `Please add ${cap.additional} virtual servers to ${cap.service} before the holiday peak.`,
+        `Please raise ${svc} by ${cap.additional} reserve pilots before the holiday peak.`,
         '',
         'What the forecast shows:',
-        `• Peak utilization ${pct(cap.peakUtilization, 0)} forecast for ${longDate(cap.peakDate)} on ${cap.provisioned} servers (headroom target ${pct(cap.headroom, 0)}).`,
-        `• ${cap.required} servers keep the peak under the headroom target → ${cap.additional} additional.`,
+        `• Peak reserve utilization ${pct(cap.peakUtilization, 0)} forecast for ${longDate(cap.peakDate)} with ${cap.provisioned} reserve pilots assigned (fatigue threshold ${pct(cap.headroom, 0)}).`,
+        `• ${cap.required} reserve pilots keep the peak under the fatigue threshold → ${cap.additional} additional.`,
         cap.lastYearPeak ? `• Last year's peak reached ${pct(cap.lastYearPeak.utilization, 0)} on ${longDate(cap.lastYearPeak.date)}.` : null,
         cap.window ? `• Needed from ${longDate(cap.window.from)} through ${longDate(cap.window.to)}.` : null,
         '',
-        'Please confirm the change window and the cost impact.'
+        'Please raise this with the company under the reserve staffing provisions of the contract.'
       ]
         .filter((l) => l !== null)
         .join('\n')
@@ -63,23 +67,23 @@ export default function Home() {
   const reviewAi = () => {
     track('selection-action', { action: 'ai-spend-review' });
     contact(
-      'AI usage & spend',
+      'Retirement contributions',
       [
-        `AI token spend was ${money(ai.cost)} in ${monthLong(ai.month)} — ${pct(ai.ratio - 1, 0)} over the ${money(ai.budget)} AI budget.`,
-        ...(ai.drivers || []).map((x) => `• ${x.application} on ${x.model}: ${money(x.cost)} (${x.change >= 0 ? '+' : ''}${money(x.change)} vs the month before)`),
+        `Retirement contributions were ${money(ai.cost)} in ${monthLong(ai.month)} — ${pct(ai.ratio - 1, 0)} over the ${money(ai.budget)} contribution plan.`,
+        ...(ai.drivers || []).map((x) => `• ${mask(x.application)}, ${mask(x.model)}: ${money(x.cost)} (${x.change >= 0 ? '+' : ''}${money(x.change)} vs the month before)`),
         '',
-        'Can we review model routing and budgets for these applications?'
+        'Can the Retirement & Insurance Committee review these contributions against the plan?'
       ].join('\n')
     );
   };
   const shareCapacity = () =>
     setShare({
-      title: 'Holiday capacity forecast',
-      what: `the ${cap.service} holiday forecast`,
+      title: 'Holiday reserve forecast',
+      what: `the ${svc} holiday forecast`,
       selection: {
-        worksheet: 'Holiday capacity forecast',
-        columns: ['Service', 'Peak date', 'Peak utilization', 'Servers provisioned', 'Servers required', 'Additional'],
-        rows: [{ Service: cap.service, 'Peak date': longDate(cap.peakDate), 'Peak utilization': pct(cap.peakUtilization, 0), 'Servers provisioned': cap.provisioned, 'Servers required': cap.required, Additional: cap.additional }]
+        worksheet: 'Holiday reserve forecast',
+        columns: ['Provision', 'Peak date', 'Peak reserve utilization', 'Reserve pilots assigned', 'Reserve pilots needed', 'Additional'],
+        rows: [{ Provision: svc, 'Peak date': longDate(cap.peakDate), 'Peak reserve utilization': pct(cap.peakUtilization, 0), 'Reserve pilots assigned': cap.provisioned, 'Reserve pilots needed': cap.required, Additional: cap.additional }]
       }
     });
 
@@ -91,7 +95,7 @@ export default function Home() {
             {greeting()}, {first} · {me.tenant.clientName}
           </div>
           <h1>Here&apos;s what&apos;s happening, what needs attention, and what you can do next.</h1>
-          <p>Your ALPA-managed environment{d?.asOf ? ` as of ${longDate(d.asOf)}` : ''}: data centers, mainframe, cloud, network and AI platform.</p>
+          <p>Your pilot group&apos;s contract{d?.asOf ? ` as of ${longDate(d.asOf)}` : ''}: compensation, scheduling and work rules, pay and credit, retirement and representation.</p>
         </div>
       </section>
 
@@ -112,7 +116,7 @@ export default function Home() {
                 </span>
                 <span className="bkpi-value">
                   {fmtKpi(k)}
-                  {k.format === 'mips' && <small style={{ fontSize: 14, fontWeight: 700, color: 'var(--muted)' }}> MIPS</small>}
+                  {k.format === 'mips' && <small style={{ fontSize: 14, fontWeight: 700, color: 'var(--muted)' }}> credit hrs</small>}
                 </span>
                 <Spark points={k.trend} target={k.format === 'mips' ? null : k.target} />
                 <span className="bkpi-sub">{k.sub}</span>
@@ -136,11 +140,11 @@ export default function Home() {
               <div className="story-head">
                 <div>
                   <span className="story-tag">
-                    <Icon name="calendar" size={14} /> Holiday capacity · forecast
+                    <Icon name="calendar" size={14} /> Holiday reserve staffing · forecast
                   </span>
                   <span className="att-status">At risk</span>
                   <h3>
-                    {cap.service} needs {cap.additional} more virtual servers before {longDate(cap.peakDate)}
+                    {svc} needs {cap.additional} more reserve pilots before {longDate(cap.peakDate)}
                   </h3>
                 </div>
                 <button className="btn btn-ghost btn-sm" onClick={shareCapacity}>
@@ -151,10 +155,10 @@ export default function Home() {
               <div className="story-body">
                 <div style={{ display: 'grid', gap: 12 }}>
                   <p>
-                    Holiday demand is forecast to push {cap.service} — the cluster that runs your digital commerce workloads — to{' '}
-                    <b>{pct(cap.peakUtilization, 0)}</b> on {longDate(cap.peakDate)}, well above the {pct(cap.headroom, 0)} headroom target.
-                    {cap.lastYearPeak && <> Last year&apos;s peak reached {pct(cap.lastYearPeak.utilization, 0)}.</>} Adding {cap.additional} virtual servers
-                    ({cap.provisioned} → {cap.required}) keeps the peak inside the target.
+                    Holiday flying is forecast to push reserve utilization to{' '}
+                    <b>{pct(cap.peakUtilization, 0)}</b> on {longDate(cap.peakDate)}, well above the {pct(cap.headroom, 0)} fatigue threshold.
+                    {cap.lastYearPeak && <> Last year&apos;s peak reached {pct(cap.lastYearPeak.utilization, 0)}.</>} Adding {cap.additional} reserve pilots
+                    ({cap.provisioned} → {cap.required}) keeps the peak inside the threshold, so reserves aren&apos;t pushed toward fatigue calls.
                   </p>
                   <div className="story-facts">
                     <div className="story-fact">
@@ -165,11 +169,11 @@ export default function Home() {
                       <b>
                         {cap.provisioned} → {cap.required}
                       </b>
-                      <span>Virtual servers</span>
+                      <span>Reserve pilots</span>
                     </div>
                     <div className="story-fact">
                       <b>+{cap.additional}</b>
-                      <span>{cap.window ? `Needed ${longDate(cap.window.from)} – ${longDate(cap.window.to)}` : 'Additional servers'}</span>
+                      <span>{cap.window ? `Needed ${longDate(cap.window.from)} – ${longDate(cap.window.to)}` : 'Additional reserve pilots'}</span>
                     </div>
                   </div>
                 </div>
@@ -182,7 +186,7 @@ export default function Home() {
                 </Link>
                 <Link className="btn btn-ghost btn-sm" to={`/dashboards?service=${encodeURIComponent(cap.service)}`}>
                   <Icon name="dashboard" />
-                  Open the capacity dashboard
+                  Open the scheduling dashboard
                 </Link>
                 <button className="btn btn-ghost btn-sm" onClick={() => askAgent(`How many virtual servers will ${cap.service} need for the holiday peak, and when?`)}>
                   <Icon name="agent" />
@@ -190,7 +194,7 @@ export default function Home() {
                 </button>
                 <button className="btn btn-dark btn-sm" onClick={requestCapacity}>
                   <Icon name="mail" />
-                  Request {cap.additional} servers from ALPA
+                  Ask the MEC to press for {cap.additional} reserves
                 </button>
               </div>
             </article>
@@ -201,21 +205,21 @@ export default function Home() {
               <div className="story-head">
                 <div>
                   <span className="story-tag">
-                    <Icon name="bolt" size={14} /> AI usage &amp; spend
+                    <Icon name="bolt" size={14} /> Retirement contributions
                   </span>
-                  <span className="att-status">Over budget</span>
+                  <span className="att-status">Above plan</span>
                   <h3>
-                    AI token spend was {pct(ai.ratio - 1, 0)} over budget in {monthLong(ai.month)}
+                    Retirement contributions ran {pct(ai.ratio - 1, 0)} above plan in {monthLong(ai.month)}
                   </h3>
                 </div>
               </div>
               <p>
-                {money(ai.cost)} across OpenAI, Anthropic and Google against a {money(ai.budget)} budget
+                {money(ai.cost)} across the Boeing, Airbus and Embraer fleets against a {money(ai.budget)} contribution plan
                 {ai.change != null && <> ({ai.change >= 0 ? 'up' : 'down'} {pct(Math.abs(ai.change), 0)} on the month before)</>}.
                 {ai.drivers?.[0] && (
                   <>
                     {' '}
-                    The increase is driven mostly by <b>{ai.drivers[0].application}</b> on {ai.drivers[0].model} (+{money(ai.drivers[0].change)}).
+                    The increase comes mostly from <b>{mask(ai.drivers[0].application)}</b> for {mask(ai.drivers[0].model)}s (+{money(ai.drivers[0].change)}).
                   </>
                 )}
               </p>
@@ -223,7 +227,7 @@ export default function Home() {
                 {me.views.aiUsage?.entitled && (
                   <Link className="btn btn-lime btn-sm" to="/ai-usage">
                     <Icon name="chart" />
-                    See AI usage &amp; spend
+                    See retirement contributions
                   </Link>
                 )}
                 <button className="btn btn-ghost btn-sm" onClick={() => askAgent('Which application and model are driving our AI token spend increase?')}>
@@ -232,7 +236,7 @@ export default function Home() {
                 </button>
                 <button className="btn btn-dark btn-sm" onClick={reviewAi}>
                   <Icon name="mail" />
-                  Ask ALPA for a spend review
+                  Ask the R&amp;I Committee for a review
                 </button>
               </div>
             </article>
@@ -246,7 +250,7 @@ export default function Home() {
           )}
           <AttentionPanel
             embedded
-            exclude={(name) => (cap?.additional > 0 && name.toLowerCase().includes(cap.service.toLowerCase())) || (ai?.ratio > 1 && name === AI_SPEND_METRIC)}
+            exclude={(name) => (cap?.additional > 0 && name.toLowerCase().includes(svc.toLowerCase())) || (ai?.ratio > 1 && name === AI_SPEND_METRIC)}
           />
         </div>
       </section>
@@ -260,30 +264,30 @@ export default function Home() {
               <Icon name="spark" />
             </span>
             <b>Ask the Pulse Agent</b>
-            <span>Plain-language answers about the Tableau Pulse metrics you follow.</span>
+            <span>Plain-language answers about the contract metrics you follow in Tableau Pulse.</span>
           </Link>
           <Link to="/dashboards" className="next-card">
             <span className="choice-ic">
               <Icon name="dashboard" />
             </span>
-            <b>Open the infrastructure dashboard</b>
-            <span>Availability, capacity forecast, mainframe and spend, filtered to your services.</span>
+            <b>Open the contract dashboard</b>
+            <span>Contract compliance, reserve staffing, pay and credit, and compensation for your pilot group.</span>
           </Link>
           {me.views.aiUsage?.entitled && (
             <Link to="/ai-usage" className="next-card">
               <span className="choice-ic">
                 <Icon name="bolt" />
               </span>
-              <b>Review AI usage &amp; spend</b>
-              <span>Token history by provider, model, application and business unit.</span>
+              <b>Review retirement contributions</b>
+              <span>Contribution history by fleet, seat, contribution type and base.</span>
             </Link>
           )}
           <button className="next-card" onClick={() => contact('Request a change')}>
             <span className="choice-ic">
               <Icon name="mail" />
             </span>
-            <b>Request action from ALPA</b>
-            <span>Capacity, changes or a review — goes straight to your ALPA team.</span>
+            <b>Request action from your MEC</b>
+            <span>Reserve staffing, a grievance or a contract review — goes straight to your ALPA representatives.</span>
           </button>
         </div>
       </section>
@@ -332,7 +336,7 @@ function CapacityChart({ series = [], headroom = 0.75 }) {
   const label = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const ticks = [0, Math.floor(series.length / 3), Math.floor((2 * series.length) / 3), series.length - 1];
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="Hybrid Cloud Compute utilization, actual and forecast">
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label="Reserve utilization, actual and forecast">
       {[0.5, 0.75, 1].map((v) => (
         <g key={v}>
           <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke={v === headroom ? '#8f8f8f' : '#eee'} strokeDasharray={v === headroom ? '4 3' : undefined} />
@@ -342,7 +346,7 @@ function CapacityChart({ series = [], headroom = 0.75 }) {
         </g>
       ))}
       <text x={pad.l + 4} y={y(headroom) - 4} textAnchor="start" fontSize="10" fill="#5c5c5c">
-        Headroom target {Math.round(headroom * 100)}%
+        Fatigue threshold {Math.round(headroom * 100)}%
       </text>
       <path d={path(actual)} fill="none" stroke="#000" strokeWidth="2" />
       {forecast.length > 1 && <path d={path(forecast, idxF - 1)} fill="none" stroke="#007bc2" strokeWidth="2.4" strokeDasharray="5 3" />}

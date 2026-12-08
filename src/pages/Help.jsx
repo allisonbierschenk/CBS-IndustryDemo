@@ -4,17 +4,19 @@ import { useContact } from '../context/ContactContext.jsx';
 import { useSession } from '../context/SessionContext.jsx';
 import Crumbs from '../components/Crumbs.jsx';
 
+// ALPA definitions of the portal's measures. Values and targets are the ones Tableau returns (see config/alpa-mask.json
+// for which Tableau field each measure is shown for).
 const KPIS = [
-  ['Service Availability', 'Share of minutes each managed service was available, averaged across services. Your SLA is 99.95%; the dashboard bars show each service against it.'],
-  ['Capacity Utilization', 'Average share of provisioned capacity in use (compute, storage, network, mainframe). ALPA keeps 25% headroom, so 75% is the target maximum.'],
-  ['Forecast Utilization', 'ALPA’s demand forecast for the coming weeks, from seasonal history and your planned events. Shown in red after today on the capacity charts.'],
-  ['Virtual Servers Required', 'Virtual servers Hybrid Cloud Compute needs to stay under the 75% headroom target at forecast demand (40 are provisioned today).'],
-  ['Mainframe MIPS Consumed', 'Average daily MIPS used on z/OS, against 5,200 MIPS installed.'],
-  ['Mainframe Batch On-Time Rate', 'Share of batch jobs (order management, inventory, payments) completed inside their window.'],
-  ['Spend vs Budget', 'Infrastructure spend ÷ budget for the same period and service tower. Above 100% means over budget.'],
-  ['Service Incidents', 'Incidents raised across managed services; P1 = business-critical outage.'],
-  ['AI Token Spend', 'Cost of AI model tokens across OpenAI, Anthropic and Google, collected daily from each provider by MuleSoft connectors. AI Spend vs Budget compares it to each business unit’s monthly AI budget.'],
-  ['Cost per 1M Tokens', 'AI token spend ÷ millions of tokens consumed — the blended price you pay each provider for your mix of models.']
+  ['Contract Compliance Rate', 'Share of scheduled time each contract provision was honored as written, averaged across provisions. The contract standard is 99.95%; the dashboard bars show each provision against it.'],
+  ['Schedule Utilization', 'Average share of available pilot staffing in use across scheduling, vacation and leave, representation and pay processing. Above the 75% fatigue threshold, reserves get called too often.'],
+  ['Forecast Reserve Utilization', 'Forecast reserve demand for the coming weeks, from seasonal history and the published schedule. Shown in red after today on the reserve charts.'],
+  ['Reserve Pilots Needed', 'Reserve pilots Reserve Coverage needs to stay under the 75% fatigue threshold at forecast demand (40 are assigned today).'],
+  ['Credit Hours Paid', 'Average daily credit hours paid, against the 5,200 credit-hour guarantee.'],
+  ['Pay Accuracy Rate', 'Share of pay transactions (premium pay, per diem, credit adjustments) paid correctly and on time.'],
+  ['Compensation vs Contract', 'Pilot compensation paid ÷ what the contract provides for the same period and contract area. Above 100% means paid above contract rates.'],
+  ['Grievances Filed', 'Grievances filed across contract provisions; System Board cases are the ones escalated to arbitration.'],
+  ['Retirement Contributions', 'Contributions across the Boeing, Airbus and Embraer fleets, collected daily from payroll by MuleSoft connectors. Retirement Contributions vs Plan compares them with each base’s monthly contribution plan.'],
+  ['Contribution per 1M Plan Units', 'Retirement contributions ÷ millions of plan units — the blended contribution rate across your mix of fleets and seats.']
 ];
 
 export default function Help() {
@@ -37,23 +39,23 @@ export default function Help() {
         <h2>Using your dashboard</h2>
         <ul>
           <li>
-            <b>Filter</b> by Service Tower or Service with the filter bar above the dashboard. <b>Reset</b> returns to all
-            services.
+            <b>Filter</b> by Contract Area or Provision with the filter bar above the dashboard. <b>Reset</b> returns to all
+            provisions.
           </li>
           <li>
-            <b>View a service</b> from the service cards on <Link to={{ pathname: '/dashboards', hash: '#engagements' }}>Infrastructure</Link> — the dashboard filters to
-            that service.
+            <b>View a provision</b> from the provision cards on <Link to={{ pathname: '/dashboards', hash: '#engagements' }}>Contract</Link> — the dashboard filters to
+            that provision.
           </li>
           <li>
-            <b>Hover</b> any chart for exact values. On the capacity charts, black is actual and red is ALPA&apos;s forecast.
+            <b>Hover</b> any chart for exact values. On the reserve charts, black is actual and red is the forecast.
           </li>
           <li>
             <b>Select marks</b> to explain them with Pulse, share them to Slack or Teams, or ask your ALPA team to act.
           </li>
           {hasAi && (
             <li>
-              <b>AI usage &amp; spend</b>: MuleSoft connectors collect each AI provider&apos;s usage every day; Tableau keeps every
-              snapshot, so you can compare providers, track spend against budget and see which applications drive increases.
+              <b>Retirement contributions</b>: MuleSoft connectors collect contributions from payroll every day; Tableau keeps every
+              snapshot, so you can compare fleets, track contributions against plan and see which contribution types drive increases.
             </li>
           )}
           {hasTransport && (
@@ -63,7 +65,7 @@ export default function Help() {
             </li>
           )}
           <li>
-            <b>Premium Peer Benchmarks</b> compare your services with an anonymized peer group of ALPA customers
+            <b>Premium Peer Benchmarks</b> compare your contract with an anonymized peer group of pilot contracts ALPA represents
             {me.entitlements.includes('benchmarks') ? ' and are included in your subscription.' : ' and are available with a Premium subscription.'}
           </li>
         </ul>
@@ -83,9 +85,9 @@ export default function Help() {
 
       <section className="doc-section">
         <h2>Still have a question?</h2>
-        <p>Your ALPA team can walk through any metric, forecast or service with you.</p>
+        <p>Your ALPA representatives can walk through any metric, forecast or contract provision with you.</p>
         <button className="btn btn-dark" onClick={() => contact('Data or dashboard question')}>
-          Contact your ALPA team
+          Contact your ALPA representatives
         </button>
       </section>
     </div>

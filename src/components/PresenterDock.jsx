@@ -112,8 +112,8 @@ function TalkTab({ tenant }) {
       {n.message && <blockquote>“{n.message}”</blockquote>}
       <h4>Closing</h4>
       <p>
-        Stronger client transparency &amp; trust · differentiated services · better renewal and expansion conversations ·
-        scalable external analytics · premium revenue. <b>“Turn services delivered into value demonstrated.”</b>
+        Stronger member transparency &amp; trust · contract enforcement backed by data · better-prepared negotiations ·
+        scalable member analytics · premium revenue. <b>“Turn contract wins into value every pilot can see.”</b>
       </p>
     </div>
   );

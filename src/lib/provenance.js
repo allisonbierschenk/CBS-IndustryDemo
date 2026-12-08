@@ -34,7 +34,7 @@ export function provenance(key, me, extra = {}) {
         security: RLS(me, ops ? ['client name'] : SCOPE_KEYS),
         why: ops
           ? 'Freight cost, savings and invoice status all resolve against one governed Operational Value & Savings data source, so the savings on this dashboard and the Transportation Pulse metrics the Pulse Agent explains are the same numbers by construction. Client scoping is a data source filter in Tableau, so this dashboard, Pulse and data feeds are limited to your company by one rule rather than one rule per screen.'
-          : 'The capacity forecast, availability, mainframe and spend charts all resolve against one governed published data source — the same one behind your Pulse metrics and the home briefing — so they agree by construction rather than because someone checked. The Service Tower and Service filters above are the dashboard’s own Tableau filters — the portal just drives them — and row-level security narrows each one to your scope without the portal writing a single query.'
+          : 'The reserve forecast, contract compliance, pay and credit, and compensation charts all resolve against one governed published data source — the same one behind your Pulse metrics and the home briefing — so they agree by construction rather than because someone checked. The Contract Area and Provision filters above are the dashboard’s own Tableau filters (shown with ALPA labels) — the portal just drives them — and row-level security narrows each one to your scope without the portal writing a single query.'
       };
     case 'report':
       return {
@@ -116,9 +116,9 @@ export function provenance(key, me, extra = {}) {
       return {
         tag: 'VizQL Data Service',
         freshness: 'Live: queried from Tableau each time the page opens.',
-        source: `Benchmark Percentile, availability, service health and batch on-time rate (with their targets) from the published data source “${VI_SOURCE}”, queried with VizQL Data Service as you and drawn by the portal (d3). Set a goal creates your own Tableau Pulse metric through the Pulse REST API: a metric definition from the data source field (POST /pulse/definitions), your metric on it (POST /pulse/metrics:getOrCreate), the goal (PATCH /pulse/metrics/{id}) and the follow (POST /pulse/subscriptions); each “Your goals” card is live from POST /pulse/insights/ban.`,
+        source: `Benchmark Percentile, Availability, Service Health and Batch On-Time Rate (shown as Peer Contract Percentile, Contract Compliance Rate, Contract Health Score and Pay Accuracy Rate, with their targets) from the published data source “${VI_SOURCE}”, queried with VizQL Data Service as you and drawn by the portal (d3). Set a goal creates your own Tableau Pulse metric through the Pulse REST API: a metric definition from the data source field (POST /pulse/definitions), your metric on it (POST /pulse/metrics:getOrCreate), the goal (PATCH /pulse/metrics/{id}) and the follow (POST /pulse/subscriptions); each “Your goals” card is live from POST /pulse/insights/ban.`,
         security: `${RLS(me, SCOPE_KEYS)} Premium is enforced on the server: clients outside the plan get no data at all, and the subscription tier also travels in the sign-in token.`,
-        why: 'This is how ALPA turns its view across many managed environments into a paid Premium insight. The page isn’t a Tableau dashboard — it’s ALPA’s own design, fed by the same governed data source through VizQL Data Service — so a custom, on-brand product still uses the single source of truth and the same row-level security, with no second analytics stack. One portal serves Standard and Premium clients alike, and adding a new paid insight is publishing a view, not a software project. And because Tableau Pulse has a full REST API, a client can turn any benchmark into their own tracked goal in one click — a real Pulse metric, built from the governed data source, with no analyst involved.'
+        why: 'This is how ALPA turns its view across every pilot group it represents into a paid Premium insight. The page isn’t a Tableau dashboard — it’s ALPA’s own design, fed by the same governed data source through VizQL Data Service — so a custom, on-brand product still uses the single source of truth and the same row-level security, with no second analytics stack. One portal serves Standard and Premium clients alike, and adding a new paid insight is publishing a view, not a software project. And because Tableau Pulse has a full REST API, a client can turn any benchmark into their own tracked goal in one click — a real Pulse metric, built from the governed data source, with no analyst involved.'
       };
     case 'premium':
       return {
@@ -148,17 +148,17 @@ export function provenance(key, me, extra = {}) {
       return {
         tag: 'MuleSoft → Tableau',
         freshness: 'MuleSoft connectors collect a usage snapshot from each AI provider once a day; this page queries Tableau live when it opens. (Demo: sample data, no live connectors.)',
-        source: `MuleSoft connectors call each provider’s usage & billing API (OpenAI, Anthropic, Google) and write one row per day × provider × model × application × business unit — tokens, requests, cost — to the published data source “${AI_SOURCE}”. The cards are VizQL Data Service queries as you; the dashboard below is the embedded Tableau view on the same data source; the AI Token Spend Pulse metric watches it for you.`,
+        source: `MuleSoft connectors call each provider’s usage & billing API (OpenAI, Anthropic, Google) and write one row per day × provider × model × application × business unit — tokens, requests, cost — to the published data source “${AI_SOURCE}”. The cards are VizQL Data Service queries as you; the dashboard below is the embedded Tableau view on the same data source; the AI Token Spend Pulse metric (Retirement Contributions) watches it for you. The portal shows these Tableau fields under ALPA pilot-contract labels; the data, data sources and Pulse metrics in Tableau are unchanged.`,
         security: RLS(me, ['client name']),
-        why: 'MuleSoft is how the usage gets out of each provider reliably, every day, in one shape — and MuleSoft can report on what it moves. Tableau is where those daily snapshots accumulate into a governed history next to your infrastructure data: compare providers on cost per token, track spend against each business unit’s budget, see which applications and models drive an increase, and let Pulse flag the month you go over — with the same row-level security as every other view in the portal.'
+        why: 'MuleSoft is how the usage gets out of each provider reliably, every day, in one shape — and MuleSoft can report on what it moves. Tableau is where those daily snapshots accumulate into a governed history next to your contract data: compare fleets, track contributions against each base’s plan, see which contribution types and seats drive an increase, and let Pulse flag the month you go over plan — with the same row-level security as every other view in the portal.'
       };
     case 'briefing':
       return {
         tag: 'VizQL Data Service',
         freshness: 'Live: queried from Tableau when the page opens (cached for 5 minutes).',
-        source: `VizQL Data Service queries as you against “${VI_SOURCE}” (availability, capacity, the holiday forecast, mainframe, spend vs budget) and “${AI_SOURCE}” (AI token spend). The forecast rows come from ALPA’s capacity planning model.`,
+        source: `VizQL Data Service queries as you against “${VI_SOURCE}” (availability, capacity, the holiday forecast, mainframe, spend vs budget) and “${AI_SOURCE}” (AI token spend). The portal shows these Tableau fields under ALPA pilot-contract labels; the data, data sources and Pulse metrics in Tableau are unchanged.`,
         security: RLS(me, SCOPE_KEYS),
-        why: 'The briefing is drawn by the portal, but every number on it is a Tableau query on the same governed data sources as the dashboards and Pulse metrics — so the tile, the chart and the Pulse alert can’t disagree, and each person sees only the services their access allows.'
+        why: 'The briefing is drawn by the portal, but every number on it is a Tableau query on the same governed data sources as the dashboards and Pulse metrics — so the tile, the chart and the Pulse alert can’t disagree, and each person sees only the contract areas their access allows.'
       };
     default:
       return null;

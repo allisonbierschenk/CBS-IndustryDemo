@@ -12,6 +12,7 @@ import PulseAiNote from '../components/PulseAiNote.jsx';
 import PulseMarkup, { direction } from '../components/PulseMarkup.jsx';
 import TrendChart from '../components/TrendChart.jsx';
 import { AiLock } from '../components/BenchmarkLock.jsx';
+import { mask } from '../lib/mask.js';
 import SlackConversationDialog from '../components/SlackConversationDialog.jsx';
 
 const plain = (s) => String(s || '').replace(/<[^>]+>/g, '');
@@ -127,13 +128,13 @@ function LockedAgent({ me }) {
             <h1>Pulse Agent</h1>
             <InfoTip kind="agent" label="About the Pulse Agent" />
           </div>
-          <p className="lead">Ask about the services ALPA runs for {me.tenant.shortName} in plain language: capacity, availability, mainframe, spend and AI usage. Answers come from your own Tableau Pulse metrics.</p>
+          <p className="lead">Ask about the {me.tenant.shortName} pilot contract in plain language: reserve staffing, contract compliance, pay and credit, compensation and retirement contributions. Answers come from your own Tableau Pulse metrics.</p>
           <PulseAiNote />
         </div>
       </div>
       <div className="bm-panel bm-locked">
         <div className="agent-locked-art" aria-hidden="true">
-          {['Why is Hybrid Cloud Compute utilization rising?', 'Are we on track for availability this month?', 'What is driving our AI token spend?'].map((q) => (
+          {['Why is Reserve Utilization rising?', 'Are we on track for contract compliance this month?', 'What is driving our retirement contributions?'].map((q) => (
             <div key={q} className="agent-locked-q">{q}</div>
           ))}
         </div>
@@ -156,7 +157,7 @@ function AgentChat() {
   const lastRef = useRef(null);
   const [params, setParams] = useSearchParams();
   // Which data source's metrics to ask (e.g. "Transportation"); ?source= sets it, else the first source.
-  const [picked, setPicked] = useState(() => params.get('source'));
+  const [picked, setPicked] = useState(() => mask(params.get('source')));
   const sourceLabels = (prep.sources || []).map((s) => s.label);
   const source = sourceLabels.includes(picked) ? picked : sourceLabels[0] || null;
 
@@ -175,17 +176,20 @@ function AgentChat() {
     thread.scrollTo({ top, behavior: 'smooth' });
   }, [messages, loading]);
 
-  const send = async (text, src = source) => {
-    const question = text.trim();
+  // text: what the chat shows (ALPA wording). query: what's sent when the Tableau wording is known (suggested
+  // questions, hand-offs); typed questions go as typed and the server turns ALPA terms back into Tableau's.
+  const send = async (text, src = source, query = null) => {
+    const label = text.trim();
+    const question = (query || text).trim();
     if (!question || loading) return;
-    setMessages((m) => [...m, { role: 'user', text: question }]);
+    setMessages((m) => [...m, { role: 'user', text: label }]);
     setFollowups([]);
     setInput('');
     setLoading(true);
     try {
       const d = await api('/api/agent/chat', { method: 'POST', body: { question, conversationId, source: src } });
       setConversationId(d.conversationId);
-      setMessages((m) => [...m, { role: 'assistant', content: d.content, insightCards: d.insightCards || [], source: d.source, metricCount: d.metricCount }]);
+      setMessages((m) => [...m, { role: 'assistant', content: d.content, insightCards: d.insightCards || [], source: mask(d.source), metricCount: d.metricCount }]);
       setFollowups((d.followups || []).slice(0, 3));
     } catch (e) {
       setMessages((m) => [...m, { role: 'error', text: e.message }]);
@@ -201,11 +205,12 @@ function AgentChat() {
     const q = params.get('q');
     if (!q || handedOff.current || !prep.metrics) return;
     handedOff.current = true;
-    const named = prep.metrics.find((m) => q.toLowerCase().includes(m.name.toLowerCase()))?.source;
-    const src = sourceLabels.includes(params.get('source')) ? params.get('source') : named || sourceLabels[0];
+    // Source tabs are in ALPA wording; metrics[].source and ?source= carry the real Tableau label.
+    const named = mask(prep.metrics.find((m) => mask(q).toLowerCase().includes(m.name.toLowerCase()))?.source);
+    const src = sourceLabels.includes(mask(params.get('source'))) ? mask(params.get('source')) : named || sourceLabels[0];
     setPicked(src);
     setParams({}, { replace: true });
-    send(q, src);
+    send(mask(q), src, q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prep.metrics]);
 
@@ -222,9 +227,9 @@ function AgentChat() {
   };
 
   const multiSource = sourceLabels.length > 1;
-  const inScope = (prep.metrics || []).filter((m) => m.source === source);
+  const inScope = (prep.metrics || []).filter((m) => mask(m.source) === source);
   const suggested = prep.suggestedBySource?.[source] || [];
-  const sourceLabel = multiSource ? `${source} metrics` : 'your services';
+  const sourceLabel = multiSource ? `${source} metrics` : 'your contract';
 
   return (
     <div className="container">
@@ -235,7 +240,7 @@ function AgentChat() {
             <h1>Pulse Agent</h1>
             <InfoTip kind="agent" extra={{ source }} label="About the Pulse Agent" />
           </div>
-          <p className="lead">Ask about the services ALPA runs for {me.tenant.shortName} — capacity, availability, mainframe, spend and AI usage. Answers come from your own Tableau Pulse metrics.</p>
+          <p className="lead">Ask about the {me.tenant.shortName} pilot contract — reserve staffing, contract compliance, pay and credit, compensation and retirement contributions. Answers come from your own Tableau Pulse metrics.</p>
           <PulseAiNote />
           {multiSource && (
             <div className="seg source-seg" role="radiogroup" aria-label="Data source">
@@ -291,7 +296,7 @@ function AgentChat() {
                   <div className="kicker">Metrics in scope{multiSource ? ` · ${source}` : ''}</div>
                   <div className="metric-pills">
                     {inScope.map((m) => (
-                      <span key={m.metricId} className="metric-pill" title={m.source}>
+                      <span key={m.metricId} className="metric-pill" title={mask(m.source)}>
                         {m.name}
                       </span>
                     ))}
@@ -301,8 +306,8 @@ function AgentChat() {
                   </div>
                   <div className="starter-list">
                     {suggested.map((q) => (
-                      <button key={q} className="starter" onClick={() => send(q)}>
-                        {q}
+                      <button key={q.query} className="starter" onClick={() => send(q.label, source, q.query)}>
+                        {q.label}
                         <Icon name="arrowRight" />
                       </button>
                     ))}

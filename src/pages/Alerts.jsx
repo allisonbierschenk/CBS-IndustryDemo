@@ -8,6 +8,7 @@ import Icon from '../components/Icon.jsx';
 import InfoTip from '../components/InfoTip.jsx';
 import UpgradeButton from '../components/UpgradeButton.jsx';
 import { useSession } from '../context/SessionContext.jsx';
+import { mask } from '../lib/mask.js';
 
 function schedule(s) {
   const iv = [].concat(s.details?.intervals?.interval || []);
@@ -240,7 +241,7 @@ function CreateMetricForm({ onCreated }) {
             {(defs || []).map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
-                {d.source && d.source !== 'Infrastructure' ? ` (${d.source})` : ''}
+                {d.source && d.source !== 'Infrastructure' ? ` (${mask(d.source)})` : ''}
               </option>
             ))}
           </select>

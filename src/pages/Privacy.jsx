@@ -39,16 +39,16 @@ export default function Privacy() {
       <section className="doc-section">
         <h2>Peer benchmarks</h2>
         <p>
-          Benchmarks compare your services with aggregated, anonymized data from other ALPA-managed environments. Individual peer organizations are never named or
+          Benchmarks compare your contract provisions with aggregated, anonymized data from other pilot groups ALPA represents. Individual peer organizations are never named or
           shown, and your own results are only ever shown to {org}.
         </p>
       </section>
 
       <section className="doc-section">
-        <h2>AI usage data</h2>
+        <h2>Retirement contribution data</h2>
         <p>
-          AI usage figures are metering data only — tokens, requests and cost per model, application and business unit — collected
-          from each AI provider&apos;s usage API by MuleSoft connectors. No prompts or responses are collected.
+          Retirement contribution figures are totals only — plan units, transactions and amounts per fleet and seat, contribution type
+          and base — collected from payroll by MuleSoft connectors. No individual pilot&apos;s account details are collected.
         </p>
       </section>
 

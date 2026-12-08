@@ -68,6 +68,11 @@ const ACTION_TOOL = {
 const MAX_STEPS = 12;
 const MAX_TOOL_RESULT_CHARS = 15000;
 
+const GLOSSARY = require('../../config/alpa-mask.json')
+  .terms.filter((t) => !t.generic)
+  .map((t) => `- "${t.to}" = "${t.from}"`)
+  .join('\n');
+
 function systemPrompt({ tenantName, datasources, views = [] }) {
   return `You are the ALPA analytics assistant inside the ALPA client portal. ALPA manages this customer's
 data centers, mainframe, cloud, network and AI platform. You are talking to a user from ${tenantName}. Answer questions
@@ -102,6 +107,14 @@ ${datasources.map((d) => `- "${d.name}" (${d.label}), datasourceLuid: ${d.luid}$
   Holiday forecast: minDate "2026-12-02", maxDate "2027-01-15", plus a SET filter Service = ["Hybrid Cloud Compute"]
   and one query with MAX(Forecast Utilization), MAX(Virtual Servers Required), MAX(Virtual Servers Provisioned) by
   TRUNC_DAY of Date. Two or three queries are enough — then answer.
+
+# Portal wording (ALPA pilot labels)
+The portal shows this data to ALPA pilots under pilot-contract labels and translates questions back before they reach
+you, so you normally see the Tableau names. If a label from the left column still appears, it means the Tableau name on
+the right. Always query and answer with the Tableau names and values exactly as Tableau returns them — the portal
+relabels your answer for the reader. Never invent pilot data (seniority lists, pay rates, retirement dates) that isn't
+in these sources.
+${GLOSSARY}
 
 # Dashboards you may show (get-view-image takes the viewId)
 ${views.map((v) => `- ${v.key}: "${v.title}", viewId: ${v.luid}${v.filters?.length ? `, filter fields: ${v.filters.join(', ')}` : ''}`).join('\n') || '(none)'}

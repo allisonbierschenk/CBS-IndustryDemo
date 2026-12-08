@@ -24,6 +24,7 @@ import SelectionActions from '../components/SelectionActions.jsx';
 import SubscribeButton from '../components/SubscribeButton.jsx';
 import ViewsMenu from '../components/ViewsMenu.jsx';
 import TableauViz from '../components/TableauViz.jsx';
+import { mask } from '../lib/mask.js';
 
 const money = (v) => (v == null ? '—' : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e3 ? `$${(v / 1e3).toFixed(1)}K` : `$${Math.round(v).toLocaleString()}`);
 const monthLong = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -72,28 +73,28 @@ export default function AiUsage() {
   const onMarkSelection = useCallback(() => {}, []);
   const review = () =>
     contact(
-      'AI usage & spend',
+      'Retirement contributions',
       [
-        `AI token spend was ${money(m.last.cost)} in ${monthLong(m.last.month)} against a ${money(m.last.budget)} budget (${Math.round((m.last.cost / m.last.budget) * 100)}%).`,
-        ...m.apps.slice(0, 3).map((a) => `• ${a.application} (${a.businessUnit}): ${money(a.cost)}, ${a.change >= 0 ? '+' : ''}${money(a.change)} vs the month before`),
+        `Retirement contributions were ${money(m.last.cost)} in ${monthLong(m.last.month)} against a ${money(m.last.budget)} contribution plan (${Math.round((m.last.cost / m.last.budget) * 100)}%).`,
+        ...m.apps.slice(0, 3).map((a) => `• ${mask(a.application)} (${mask(a.businessUnit)}): ${money(a.cost)}, ${a.change >= 0 ? '+' : ''}${money(a.change)} vs the month before`),
         '',
-        'Can ALPA review model routing (e.g. moving routine Copilot traffic to a smaller model) and our AI budgets?'
+        'Can the Retirement & Insurance Committee review these contributions against the plan?'
       ].join('\n')
     );
 
   return (
     <div className="container">
-      <Crumbs items={[{ label: 'Home', to: '/' }, { label: 'AI Usage & Spend' }]} />
+      <Crumbs items={[{ label: 'Home', to: '/' }, { label: 'Retirement Contributions' }]} />
       <div className="page-head">
         <div>
-          <div className="kicker">Executive view · AI token tracking</div>
+          <div className="kicker">Member view · Retirement contributions</div>
           <div className="title-row">
-            <h1>AI Usage &amp; Spend</h1>
+            <h1>Retirement Contributions</h1>
             <InfoTip kind="aiUsage" label="Where this data comes from" />
           </div>
           <p className="lead">
-            Token consumption and cost across OpenAI, Anthropic and Google — every model, application and business unit — collected
-            daily through MuleSoft connectors and analyzed in Tableau.
+            Retirement contributions across the Boeing, Airbus and Embraer fleets — every fleet and seat, contribution type and base —
+            collected daily from payroll through MuleSoft connectors and analyzed in Tableau.
           </p>
         </div>
         {m && (
@@ -128,7 +129,7 @@ export default function AiUsage() {
           </div>
         </section>
       )}
-      <SelectionActions viz={viz} title={view?.title || 'AI Usage & Spend'} pulseSource="AI usage" />
+      <SelectionActions viz={viz} title={view?.title || 'Retirement Contributions'} pulseSource="AI usage" />
     </div>
   );
 }

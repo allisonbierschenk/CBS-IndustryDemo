@@ -32,9 +32,9 @@ export default function TopBar() {
           {!me.entitlements.includes('ai') && <Icon name="lock" className="lock" />}
         </NavLink>
         <Link to="/dashboards" aria-current={onDashboards ? 'page' : undefined}>
-          Infrastructure
+          Contract
         </Link>
-        {me.views.aiUsage?.entitled && <NavLink to="/ai-usage">AI Usage &amp; Spend</NavLink>}
+        {me.views.aiUsage?.entitled && <NavLink to="/ai-usage">Retirement</NavLink>}
         {me.views.transportation?.entitled && <NavLink to="/transportation">Transportation</NavLink>}
         <NavLink to="/reports">Reports</NavLink>
         <NavLink to="/benchmarks">

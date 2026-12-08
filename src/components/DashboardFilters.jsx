@@ -5,6 +5,7 @@
 //  • A Tableau 'filterchanged' listener keeps the dropdowns in sync if filters change inside the viz.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
+import { mask } from '../lib/mask.js'; // ALPA labels on screen; the real Tableau value is what gets applied
 
 const ALL = '';
 
@@ -198,17 +199,17 @@ export default function DashboardFilters({ viz, filters, onChange, request }) {
         const s = state[f.field];
         return (
           <label key={f.field} className={`filter-select${s.value !== ALL ? ' is-set' : ''}`}>
-            <span>{f.label}</span>
+            <span>{mask(f.label)}</span>
             <select
               value={s.value}
               disabled={s.missing || (busy && !s.options.length)}
               onChange={(e) => apply(f.field, e.target.value)}
               title={s.missing ? `“${f.field}” isn't a filter on this dashboard's worksheets` : undefined}
             >
-              <option value={ALL}>{f.allLabel || 'All'}</option>
+              <option value={ALL}>{mask(f.allLabel || 'All')}</option>
               {s.options.map((o) => (
                 <option key={o} value={o}>
-                  {o}
+                  {mask(o)}
                 </option>
               ))}
             </select>

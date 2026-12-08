@@ -13,6 +13,7 @@ import Crumbs from '../components/Crumbs.jsx';
 import SelectionActions from '../components/SelectionActions.jsx';
 import InfoTip from '../components/InfoTip.jsx';
 import Icon from '../components/Icon.jsx';
+import { mask } from '../lib/mask.js';
 
 const COLORS = ['#e6f264', '#7ad7f0', '#f2a65a', '#c39bff', '#6fe3b0', '#ff8fa3'];
 const ZONES = [
@@ -39,17 +40,17 @@ export default function Benchmarks() {
 
   return (
     <div className="container">
-      <Crumbs items={[{ label: 'Infrastructure', to: '/dashboards' }, { label: 'Peer Benchmarks' }]} />
+      <Crumbs items={[{ label: 'Contract', to: '/dashboards' }, { label: 'Peer Benchmarks' }]} />
       <div className="page-head">
         <div>
           <div className="kicker">★ Premium</div>
           <div className="title-row">
-            <h1>Peer Infrastructure Benchmarks</h1>
+            <h1>Peer Contract Benchmarks</h1>
             <InfoTip kind="benchmarks" label="About Peer Benchmarks" />
           </div>
           <p className="lead">
-            How each service ALPA runs for {me.tenant.shortName} compares with anonymized {(state.data?.vertical?.[0] || me.tenant.industry).toLowerCase()} environments
-            ALPA manages. A 70th percentile means you’re ahead of 70 out of every 100 peers.
+            How each provision of the {me.tenant.shortName} pilot contract compares with anonymized {mask(state.data?.vertical?.[0] || me.tenant.industry).toLowerCase()} pilot
+            groups ALPA represents. A 70th percentile means your contract is ahead of 70 out of every 100 peers.
           </p>
         </div>
       </div>
@@ -136,7 +137,7 @@ function BenchmarkBoard({ data, me }) {
             onClick={() =>
               contact(
                 'Schedule a review',
-                `We'd like an advisory session on our Peer Infrastructure Benchmarks: ${me.tenant.shortName} is at the ${ordinal(overall)} percentile overall; ${laggard?.name} is at the ${ordinal(Math.round(laggard?.last.v))}. What would it take to move it into the top quartile?`
+                `We'd like a contract review of our Peer Contract Benchmarks: ${me.tenant.shortName} is at the ${ordinal(overall)} percentile overall; ${laggard?.name} is at the ${ordinal(Math.round(laggard?.last.v))}. What would it take to bring it into the top quartile at the next negotiation?`
               )
             }
           >
@@ -198,9 +199,9 @@ function BenchmarkBoard({ data, me }) {
         {latest && (
           <div className="bullet-list">
             {/* ALPA: the server maps availability → vrr, service health → health, batch on-time → cycle (see /api/benchmarks). */}
-            <Bullet label="Service Availability" value={latest.vrr} target={latest.vrrTarget} fmt={d3.format('.2%')} min={0.998} max={1} />
-            <Bullet label="Service Health" value={latest.health} target={latest.healthTarget} fmt={(v) => `${Math.round(v)}`} max={100} />
-            <Bullet label="Mainframe Batch On-Time Rate" value={latest.cycle} target={0.98} fmt={d3.format('.1%')} min={0.95} max={1} />
+            <Bullet label="Contract Compliance Rate" value={latest.vrr} target={latest.vrrTarget} fmt={d3.format('.2%')} min={0.998} max={1} />
+            <Bullet label="Contract Health Score" value={latest.health} target={latest.healthTarget} fmt={(v) => `${Math.round(v)}`} max={100} />
+            <Bullet label="Pay Accuracy Rate" value={latest.cycle} target={0.98} fmt={d3.format('.1%')} min={0.95} max={1} />
           </div>
         )}
       </section>

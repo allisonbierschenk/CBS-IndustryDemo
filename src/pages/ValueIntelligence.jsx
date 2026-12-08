@@ -125,7 +125,7 @@ export default function ValueIntelligence() {
           {me.views.aiUsage?.entitled && (
             <Link className="btn btn-ghost" to="/ai-usage">
               <Icon name="bolt" />
-              AI usage &amp; spend
+              Retirement contributions
             </Link>
           )}
           <button className="btn btn-dark" onClick={() => contact('Request a change')}>
@@ -200,7 +200,7 @@ export default function ValueIntelligence() {
 
       <section className="section" id="benchmarks" aria-labelledby="bm-title">
         <div className="section-head">
-          <h2 className="section-title" id="bm-title">Peer Infrastructure Benchmarks</h2>
+          <h2 className="section-title" id="bm-title">Peer Contract Benchmarks</h2>
         </div>
         <PremiumPanel me={me} onViewBenchmarks={scrollToDashboard} />
       </section>
